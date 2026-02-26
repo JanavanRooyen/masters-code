@@ -2,6 +2,8 @@ import numpy as np
 import os
 from datetime import datetime
 import matplotlib.pyplot as plt
+import time
+import glob
 
 class ADCHeader:
     # def __init__(self, ID_PACK, bufferSize, packID, lostFPGA, sizeOfAllChannels, baseRateOSC, baseOSCBits, channel, bitBySample, adcMode):
@@ -74,7 +76,7 @@ def quickPlot(data):
     plt.show()
 
 
-def readStreamedBin_twoADC(filename):
+def readStreamedBin(filename):
     # read the streamed binary file with the appropriate reading of the header and footers of tcp packets.
 
     raw = open(filename, "rb")
@@ -172,3 +174,19 @@ def find_flat_regions(data, center=-1000, tolerance=100, min_length=5):
             i += 1
     
     return regions
+
+
+def wait_for_new_file(directory, extension):
+    # identify new files, with a specified extension, within a given directory.
+
+    print(f"[*] Watching {directory} for a new {extension} file...")
+    existing_files = set(glob.glob(os.path.join(directory, extension)))         # set of .bin files in directory
+    
+    while True:
+        current_files = set(glob.glob(os.path.join(directory, extension)))      # set for finding new .bin files in directory
+        new_files = current_files - existing_files                              # new .bin files
+        if new_files:
+            target = list(new_files)[0]                                         # path for first new file
+            print(f"[+] Detected new stream file: {target}")
+            return target
+        time.sleep(0.2)
