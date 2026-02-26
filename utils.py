@@ -74,37 +74,35 @@ def quickPlot(data):
     plt.show()
 
 
-def readStreamedBin(filename, block_size):
+def readStreamedBin_twoADC(filename):
     # read the streamed binary file with the appropriate reading of the header and footers of tcp packets.
 
     raw = open(filename, "rb")
+    fileSize = os.path.getsize(filename) # file size in bytes
+    data = [[], [], [], []]
 
-    fileSize = os.path.getsize(filename)
+    while raw.tell() < fileSize:
+        # Read header
+        dataFormatSize = np.fromfile(raw, dtype='<u1', count=4)
+        sizeCh = np.fromfile(raw, dtype='<u4', count=4)
+        sampleCh = np.fromfile(raw, dtype='<u4', count=4)
+        lostCount = np.fromfile(raw, dtype='<u8', count=4, offset=4)
+        oscRate = np.fromfile(raw, dtype='<u8', count=4)
+        segmentLength = np.fromfile(raw, dtype='<u4', count=1)
+
+        # Read data
+        raw.seek(4, 1)
+        for channel in range(4):
+            if sampleCh[channel] > 0:
+                data[channel] = data[channel]+(np.fromfile(raw, dtype='<i2', count=sampleCh[channel]).tolist())
+        raw.seek(12, 1)
     
-    numFullPackets = fileSize//(block_size+124)
-    lastPacketSize = fileSize%(block_size+124)
+    print(f"End of file: {raw.tell() == fileSize}")
+        
+    return data
 
-    if lastPacketSize != 0:
-        numFullPackets += 1
 
-    #check = (len(raw)-124)%(block_size*2)
 
-    # header = np.empty(shape=(numFullPackets, 1), dtype=object)
-    # data = np.zeros(shape=(numFullPackets, block_size//2))
-
-    dataFormatSize = np.fromfile(raw, dtype='<u1', count=4)
-    sizeCh = np.fromfile(raw, dtype='<u4', count=4)
-    sampleCh = np.fromfile(raw, dtype='<u4', count=4)
-    lostCount = np.fromfile(raw, dtype='<u8', count=4, offset=4)
-    oscRate = np.fromfile(raw, dtype='<u8', count=4)
-    segmentLength = np.fromfile(raw, dtype='<u4', count=1)
-
-    header = ADCHeader(dataFormatSize, sizeCh, sampleCh, lostCount, oscRate, segmentLength)
-
-    data = np.fromfile(raw, dtype='<i2', offset=4)[:-6]
-    raw.seek(12, 1)
-
-    return data, header
 
 def readStreamedBinMultiplePackets(filename, block_size):
     # read the streamed binary file with the appropriate reading of the header and footers of tcp packets.
