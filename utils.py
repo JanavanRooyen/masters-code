@@ -36,7 +36,7 @@ def readBinData(filename):
     with open(filename, 'rb') as file:
         data_bin = file.read()
 
-    data_int16 = np.frombuffer(data_bin, dtype='<i2')
+    data_int16 = np.fromfile(data_bin, dtype='<i2')
     return data_int16
 
 
@@ -77,31 +77,100 @@ def quickPlot(data):
 def readStreamedBin(filename, block_size):
     # read the streamed binary file with the appropriate reading of the header and footers of tcp packets.
 
-    with open(filename, "rb") as f:
-        raw = f.read()
-    
-    numOfPackets = (len(raw)-124)//(block_size*2)
-    check = (len(raw)-124)%(block_size*2)
+    raw = open(filename, "rb")
 
-    # header = np.empty(shape=(numOfPackets, 1), dtype=object)
-    # data = np.zeros(shape=(numOfPackets, block_size))
+    fileSize = os.path.getsize(filename)
     
-    offset = 0
-    dataFormatSize = np.frombuffer(raw, dtype='<u1', count=4, offset=offset)
-    offset += 4
-    sizeCh = np.frombuffer(raw, dtype='<u4', count=4, offset=offset)
-    offset += 16
-    sampleCh = np.frombuffer(raw, dtype='<u4', count=4, offset=offset)
-    offset += 4*4 + 4
-    lostCount = np.frombuffer(raw, dtype='<u8', count=4, offset=offset)
-    offset += 4*8
-    oscRate = np.frombuffer(raw, dtype='<u8', count=4, offset=offset)
-    offset += 4*8
-    segmentLength = np.frombuffer(raw, dtype='<u4', count=1, offset=offset)
-    offset += 4 + 4
+    numFullPackets = fileSize//(block_size+124)
+    lastPacketSize = fileSize%(block_size+124)
+
+    if lastPacketSize != 0:
+        numFullPackets += 1
+
+    #check = (len(raw)-124)%(block_size*2)
+
+    # header = np.empty(shape=(numFullPackets, 1), dtype=object)
+    # data = np.zeros(shape=(numFullPackets, block_size//2))
+
+    dataFormatSize = np.fromfile(raw, dtype='<u1', count=4)
+    sizeCh = np.fromfile(raw, dtype='<u4', count=4)
+    sampleCh = np.fromfile(raw, dtype='<u4', count=4)
+    lostCount = np.fromfile(raw, dtype='<u8', count=4, offset=4)
+    oscRate = np.fromfile(raw, dtype='<u8', count=4)
+    segmentLength = np.fromfile(raw, dtype='<u4', count=1)
 
     header = ADCHeader(dataFormatSize, sizeCh, sampleCh, lostCount, oscRate, segmentLength)
 
-    data = np.frombuffer(raw, dtype='<i2', offset=offset)[offset:offset + block_size]
+    data = np.fromfile(raw, dtype='<i2', offset=4)[:-6]
+    raw.seek(12, 1)
 
     return data, header
+
+def readStreamedBinMultiplePackets(filename, block_size):
+    # read the streamed binary file with the appropriate reading of the header and footers of tcp packets.
+
+    raw = open(filename, "rb")
+
+    fileSize = os.path.getsize(filename)
+    
+    numFullPackets = fileSize//(block_size+124)
+    lastPacketSize = fileSize%(block_size+124)
+
+    header = np.empty(shape=numFullPackets+bool(lastPacketSize), dtype=object)
+    data = np.zeros(shape=(block_size//2*numFullPackets+lastPacketSize))
+
+    for i in range(numFullPackets+bool(lastPacketSize)):
+        dataFormatSize = np.fromfile(raw, dtype='<u1', count=4)
+        sizeCh = np.fromfile(raw, dtype='<u4', count=4)
+        sampleCh = np.fromfile(raw, dtype='<u4', count=4)
+        lostCount = np.fromfile(raw, dtype='<u8', count=4, offset=4)
+        oscRate = np.fromfile(raw, dtype='<u8', count=4)
+        segmentLength = np.fromfile(raw, dtype='<u4', count=1)
+
+        header[i] = ADCHeader(dataFormatSize, sizeCh, sampleCh, lostCount, oscRate, segmentLength)
+
+        if i == numFullPackets and lastPacketSize:
+            data[i*block_size:i*block_size+lastPacketSize] = np.fromfile(raw, dtype='<i2', count=(lastPacketSize-124)//2, offset=4)
+        else:
+            data[i*block_size//2:(i+1)*block_size//2] = np.fromfile(raw, dtype='<i2', count=block_size//2, offset=4)
+            raw.seek(12, 1)
+
+        a = 1
+
+    return data, header
+
+
+import numpy as np
+
+def find_flat_regions(data, center=-1000, tolerance=100, min_length=5):
+    """
+    Find flat regions in data where values stay within [center-tolerance, center+tolerance].
+    
+    Parameters:
+        data       : 1D numpy array of int16 samples
+        center     : expected flat value (default -1000)
+        tolerance  : how far from center counts as flat (default 100)
+        min_length : minimum number of consecutive samples to count as a region (default 5)
+    
+    Returns:
+        list of (start_index, end_index, length) tuples
+    """
+    # Boolean mask: True where sample is within band
+    in_band = (data >= center - tolerance) & (data <= center + tolerance)
+    
+    regions = []
+    i = 0
+    while i < len(in_band):
+        if in_band[i]:
+            # Found start of a flat region - find where it ends
+            j = i
+            while j < len(in_band) and in_band[j]:
+                j += 1
+            length = j - i
+            if length >= min_length:
+                regions.append((i, j-1, length))
+            i = j
+        else:
+            i += 1
+    
+    return regions
