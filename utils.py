@@ -2,6 +2,8 @@ import numpy as np
 import os
 from datetime import datetime
 import matplotlib.pyplot as plt
+import subprocess
+import threading
 
 
 def mostRecentFile(srcDir):
@@ -98,3 +100,21 @@ def find_flat_regions(data, center=-1000, tolerance=100, min_length=5):
             i += 1
     
     return regions
+
+def streamADC():
+    stop_event = threading.Event()
+    client_thread = threading.Thread(target=run_client, args=(stop_event,))
+    client_thread.start()
+    return stop_event
+
+def run_client(stop_event):
+    subprocess.run([
+        './rpsa_client_v1',
+        '-s',
+        '-h', '10.42.0.42',
+        '-f', 'bin',
+        '-d', 'data',
+        '-l', '3000000',
+        '-n', '600000'
+    ])
+    stop_event.set()
