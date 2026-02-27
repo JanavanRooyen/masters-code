@@ -37,6 +37,7 @@ def quickPlot(data):
 
     plt.figure()
     plt.plot(data)
+    plt.pause(0.1)
 
 
 def readStreamedBin(filename):
