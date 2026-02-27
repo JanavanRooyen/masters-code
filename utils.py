@@ -43,7 +43,8 @@ def quickPlot(data):
 
 
 def readStreamedBin(filename):
-    # read the streamed binary file with the appropriate reading of the header and footers of tcp packets.
+    '''read the streamed binary file with the appropriate reading of the header and footers of tcp packets.
+    '''
 
     raw = open(filename, "rb")
     fileSize = os.path.getsize(filename) # file size in bytes
