@@ -1,34 +1,8 @@
-import numpy as np
 import os
 from datetime import datetime
 import matplotlib.pyplot as plt
 import subprocess
 import threading
-import socket
-
-
-def startSocket(IP, port):
-    # create socket
-    try: 
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM) 
-        print ("Socket successfully created")
-    except socket.error as err: 
-        print ("socket creation failed with error %s" %(err))
-
-    # allow reuse of addresses
-    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-
-    # bind socket to network interface
-    s.bind((IP, port))
-
-    # listen for connections
-    s.listen()
-    print("Socket is listening...")
-
-    # accept connection from client
-    conn, addr = s.accept()
-    print(f"Connected by {addr}")
-
 
 def mostRecentFile(srcDir):
     '''
@@ -53,7 +27,6 @@ def mostRecentFile(srcDir):
 
     return filesInDir[np.argmax(dateTimeObjects)]
 
-
 def quickPlot(data):
     '''
     Plot y-data with no more information, using matplotlib.
@@ -63,8 +36,8 @@ def quickPlot(data):
 
     plt.figure()
     plt.plot(data)
-    plt.pause(0.1)
-
+    plt.show()
+    # plt.pause(0.1)
 
 def readStreamedBin(filename):
     '''read the streamed binary file with the appropriate reading of the header and footers of tcp packets.
@@ -91,7 +64,6 @@ def readStreamedBin(filename):
         raw.seek(12, 1)
         
     return data
-
 
 def find_flat_regions(data, center=-1000, tolerance=100, min_length=5):
     """
