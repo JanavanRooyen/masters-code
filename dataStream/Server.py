@@ -314,14 +314,22 @@ class Server(DataStream):
         (np array)              data read from buffer
         '''
         
+<<<<<<< HEAD:codebase/dataStream/Server.py
         samples_until_end = self.samples_in_buffer - start_pos
         if samples_until_end >= self.samples_in_half_buffer:
             # No wraparound needed
             raw = rp.rp_AcqAxiGetDataRawDirect(rp_channel, start_pos, self.samples_in_half_buffer)
+=======
+        samples_until_end = self.bufferSize_samples - start_pos
+        if samples_until_end >= self.halfBufferSize_samples:
+            # No wraparound needed
+            raw = rp.rp_AcqAxiGetDataRawDirect(rp_channel, start_pos, self.halfBufferSize_samples)
+>>>>>>> ab9d4800524ff5ddc3d7a6a1edec9a048246c4b7:codebase/dataStream/utils_server.py
             return np.frombuffer(raw[1][0], dtype=np.int16)
         else:
             # Split read across boundary
             raw1 = rp.rp_AcqAxiGetDataRawDirect(rp_channel, start_pos, samples_until_end)
+<<<<<<< HEAD:codebase/dataStream/Server.py
             raw2 = rp.rp_AcqAxiGetDataRawDirect(rp_channel, 0, self.samples_in_half_buffer - samples_until_end)
             part1 = np.frombuffer(raw1[1][0], dtype=np.int16)
             part2 = np.frombuffer(raw2[1][0], dtype=np.int16)
@@ -397,3 +405,9 @@ class Server(DataStream):
                     packets_sent += 1
 
                     prev_half = current_half
+=======
+            raw2 = rp.rp_AcqAxiGetDataRawDirect(rp_channel, 0, self.halfBufferSize_samples - samples_until_end)
+            part1 = np.frombuffer(raw1[1][0], dtype=np.int16)
+            part2 = np.frombuffer(raw2[1][0], dtype=np.int16)
+            return np.concatenate((part1, part2))
+>>>>>>> ab9d4800524ff5ddc3d7a6a1edec9a048246c4b7:codebase/dataStream/utils_server.py
