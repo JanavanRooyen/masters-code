@@ -331,6 +331,8 @@ class Server(DataStream):
         packets_sent = 0
 
         if sum(self.ADC_channel_status) == 2:
+            interleaved_data = np.zeros(self.samples_in_buffer, dtype=np.int16)
+
             self.start_DMG()
             self.start_DMA(trig_src)
 
@@ -356,8 +358,10 @@ class Server(DataStream):
                     self.data_CH1 = self.read_half_buffer(rp.RP_CH_1, pStart[prev_half])
                     self.data_CH2 = self.read_half_buffer(rp.RP_CH_2, pStart[prev_half])
                         
+                    interleaved_data[0::2] = self.data_CH1
+                    interleaved_data[1::2] = self.data_CH2
                     # send data from both channels
-                    self.conn.sendall(np.concatenate((self.data_CH1, self.data_CH2)).tobytes())
+                    self.conn.sendall(interleaved_data.tobytes())
 
                     packets_sent += 1
 
