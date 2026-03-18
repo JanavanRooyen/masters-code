@@ -1,7 +1,9 @@
 import subprocess
 import threading
 import time
+from datetime import datetime
 from DataStream import *
+import h5py
 
 class Client(DataStream):
     
@@ -9,7 +11,11 @@ class Client(DataStream):
         super().__init__()
 
         # Data Output Config
-        self.output_file = (self.dir / "data.bin").resolve()
+        start_time = datetime.now()
+        self.date = start_time.date().strftime("%Y-%m-%d")
+        self.time = start_time.time().strftime("%H%M%S")
+        self.output_file = (self.dir / 'data' /f"{self.date}_{self.time}_Data.hdf5").resolve()
+        self.chunk_length = 5*self.samples_in_half_buffer # number of samples per bin chunk
 
     def start_remote_server(self):
         '''
@@ -21,6 +27,17 @@ class Client(DataStream):
 
         subprocess.run([(self.dir / "start_remote_server.sh").resolve()])
 
+    def create_hd5f(self):
+        with h5py.File(self.output_file, 'w') as f:
+            raw_data = f.create_group("raw_data")
+            raw_data.attrs['date'] = self.date
+            raw_data.attrs['time'] = self.time
+            # create a group for each red pitaya
+            rp1 = raw_data.create_group("rp1")
+            rp1.create_group("ch1")
+            rp1.create_group("ch2")
+
+
     def client(self):
         '''
         Client software for data streaming.
@@ -30,22 +47,38 @@ class Client(DataStream):
         Returns:    None
         '''
 
+        self.create_hd5f()
+
         # open file for writing data
-        file = open(self.output_file, 'wb')
+        file = h5py.File(self.output_file, 'a')
+        grp = file['raw_data']['rp1']['ch1']
 
         # connect to socket
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         s.connect((self.hostIP, self.port))
 
+        written_samples = 0
+        data_samples = np.zeros(self.chunk_length)
+        chunk_count = 0
+        
         # receive and write data
         while True:
-            data = s.recv(self.bytes_in_buffer*2) # buffer size to allow for two channels data to be sent in one packet
+            received_data = s.recv(self.bytes_in_buffer*2) # buffer size to allow for two channels data to be sent in one packet
 
-            if not data:
+            if not received_data:
                 print("Connection closed by server.")
+
+                if written_samples != 0:
+                    grp.create_dataset(f"data_{chunk_count}", data=data_samples[0:chunk_count*self.samples_in_half_buffer])
                 break
 
-            file.write(data)
+            data_samples[written_samples:written_samples + self.samples_in_half_buffer] = np.frombuffer(received_data, dtype='<i2')
+            written_samples += self.samples_in_half_buffer
+
+            if written_samples == self.chunk_length:
+                written_samples = 0
+                grp.create_dataset(f"data_{chunk_count}", data=data_samples)
+                chunk_count += 1
 
         # close file
         file.close()
