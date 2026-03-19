@@ -327,7 +327,16 @@ class Server(DataStream):
             part2 = np.frombuffer(raw2[1][0], dtype=np.int16)
             return np.concatenate((part1, part2))
         
+    # CLEAN THIS UP! (ideally deal with 1 or 2 channels more elegantly)
     def stream_data(self, packets_to_send, trig_src):
+        '''
+        Start DMA and DMG, and continously stream ADC data to client until the specified number of packets has been sent.
+
+        Parameters:
+        packets_to_send (int)   limit on packets to send while streaming
+        trig_src (rp obj)       rp object trigger source. Values: RP_TRIG_SRC_DISABLED, RP_TRIG_SRC_NOW, RP_TRIG_SRC_CHA_PE, RP_TRIG_SRC_CHA_NE, RP_TRIG_SRC_CHB_PE, RP_TRIG_SRC_CHB_NE, RP_TRIG_SRC_EXT_PE, RP_TRIG_SRC_EXT_NE, RP_TRIG_SRC_AWG_PE, RP_TRIG_SRC_AWG_NE
+        '''
+
         packets_sent = 0
 
         if sum(self.ADC_channel_status) == 2:

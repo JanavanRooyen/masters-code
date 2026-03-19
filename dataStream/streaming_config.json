@@ -1,6 +1,6 @@
 {
     "ADC": {
-        "adc_decimation": 1024,
+        "adc_decimation": 64,
         "channel_state_1": 1,
         "channel_state_2": 1,
         "trigger_level": 0.2
@@ -9,8 +9,8 @@
         "dac_decimation": 1,
         "channel_state_1": 1,
         "channel_state_2": 0,
-        "output_frequency": 16500000,
-        "output_amplitude": 1
+        "output_frequency": 10000,
+        "output_amplitude": 0.5
     },
     "socket": {
         "IP": "10.42.0.42",
@@ -18,5 +18,8 @@
     },
     "memory": {
         "buffer_size_bytes": 7936
+    },
+    "file_manager": {
+        "chunk_length_samples": 9920
     }
 }
