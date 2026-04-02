@@ -8,8 +8,8 @@ class Server(DataStream):
         super().__init__()
 
         # initialise data arrays for transmission
-        self.data_CH1 = np.zeros(self.samples_in_half_buffer, dtype=np.int16)
-        self.data_CH2 = np.zeros(self.samples_in_half_buffer, dtype=np.int16)
+        self.data_CH1 = np.zeros(self.samples_in_ADC_half_buffer, dtype=np.int16)
+        self.data_CH2 = np.zeros(self.samples_in_ADC_half_buffer, dtype=np.int16)
 
         # config processes
         fpga = overlay()
@@ -22,6 +22,7 @@ class Server(DataStream):
         self.config_DAC_output()
         self.sock = None
         self.conn = None
+        self.chirp = None
 
     def create_socket(self):
         '''
@@ -59,13 +60,16 @@ class Server(DataStream):
     def reserve_memory(self):
         '''
         Reserve memory regions for ADC and DAC.
-        Reserves buffers of size bytes_in_buffer for all four DAC and ADC channels.
-        WARNING: requires bytes_in_buffer < 4096
+        WARNING: requires bytes_in_ADC_buffer < 4096
         
         Parameters:
-        bytes_in_buffer (int)    buffer size in bytes
+        bytes_in_ADC_buffer (int)    buffer size in bytes
         '''
         min_addr_diff = 4096
+
+        ###########################
+        # Assess available memory
+        ###########################
 
         # Determine available memory region
         memory = rp.rp_AcqAxiGetMemoryRegion()
@@ -80,31 +84,47 @@ class Server(DataStream):
         dm_size = memory[2]
         print(f">>> Reserved memory Start: 0x{dm_start_address:x} Size: 0x{dm_size:x} ({dm_size} bytes)\n")
 
-        # Set GEN and ACQ memory regions
-        genCh1_start_address = dm_start_address
-        genCh2_start_address = int(dm_start_address + min_addr_diff*2)
-        acqCh1_start_address = int(dm_start_address + min_addr_diff*4)
-        acqCh2_start_address = int(dm_start_address + min_addr_diff*6)
+        ###########################
+        # Determine Addresses
+        ###########################
 
-        # Reserve GEN memory
-        if (rp.rp_GenAxiReserveMemory(rp.RP_CH_1, genCh1_start_address, genCh1_start_address+self.bytes_in_buffer) != rp.RP_OK):
+        # ----- ACQ Memory -----
+        acqCh1_start_address = dm_start_address
+        acqCh2_start_address = int(dm_start_address + min_addr_diff*2)
+
+       # ----- GEN Memory -----
+        genCh1_start_address = int(dm_start_address + min_addr_diff*4)
+        
+        if self.bytes_in_DAC_buffer%4096 == 0:
+            genCh2_start_address = int(genCh1_start_address + self.bytes_in_DAC_buffer)
+        else:
+            genCh2_start_address = int(genCh1_start_address + self.bytes_in_DAC_buffer + min_addr_diff-(self.bytes_in_DAC_buffer%min_addr_diff))
+    
+        ###########################
+        # Reserve Memory
+        ###########################
+
+        # ----- ACQ Memory -----
+        # Reserve ACQ memory (note, function asks for samples not bytes)
+        if (rp.rp_AcqAxiSetBufferSamples(rp.RP_CH_1, acqCh1_start_address, self.samples_in_ADC_buffer)) != rp.RP_OK:
+            print(">>> Error setting address for DMA mode for IN1")
+        print(f">>> Reserved memory for IN1 Start: 0x{acqCh1_start_address:x} Size: 0x{self.bytes_in_ADC_buffer:x} End: 0x{acqCh1_start_address + self.bytes_in_ADC_buffer:x}\n")
+
+        if (rp.rp_AcqAxiSetBufferSamples(rp.RP_CH_2, acqCh2_start_address, self.samples_in_ADC_buffer)) != rp.RP_OK:
+            print(">>> Error setting address for DMA mode for IN2")
+        print(f">>> Reserved memory for IN2 Start: 0x{acqCh2_start_address:x} Size: 0x{self.bytes_in_ADC_buffer:x} End: 0x{acqCh2_start_address + self.bytes_in_ADC_buffer:x}\n")
+
+
+        # ----- GEN Memory -----
+        if (rp.rp_GenAxiReserveMemory(rp.RP_CH_1, genCh1_start_address, genCh1_start_address+self.bytes_in_DAC_buffer) != rp.RP_OK):
             print(">>> Error setting address for DMG mode for OUT1")
             exit(1)
-        print(f">>> Reserved memory for OUT1 Start: 0x{genCh1_start_address:x} Size: 0x{self.bytes_in_buffer:x} End: 0x{(genCh1_start_address+self.bytes_in_buffer):x}\n")
+        print(f">>> Reserved memory for OUT1 Start: 0x{genCh1_start_address:x} Size: 0x{self.bytes_in_DAC_buffer:x} End: 0x{(genCh1_start_address+self.bytes_in_DAC_buffer):x}\n")
 
-        if (rp.rp_GenAxiReserveMemory(rp.RP_CH_2, genCh2_start_address, genCh2_start_address + self.bytes_in_buffer) != rp.RP_OK):
+        if (rp.rp_GenAxiReserveMemory(rp.RP_CH_2, genCh2_start_address, genCh2_start_address + self.bytes_in_DAC_buffer) != rp.RP_OK):
             print(">>> Error setting address for DMG mode for OUT2")
             exit(1)
-        print(f">>> Reserved memory for OUT2 Start: 0x{genCh2_start_address:x} Size: 0x{self.bytes_in_buffer:x} End: 0x{genCh2_start_address+self.bytes_in_buffer:x}\n")
-
-        # Reserve ACQ memory (note, function asks for samples not bytes)
-        if (rp.rp_AcqAxiSetBufferSamples(rp.RP_CH_1, acqCh1_start_address, self.samples_in_buffer)) != rp.RP_OK:
-            print(">>> Error setting address for DMA mode for IN1")
-        print(f">>> Reserved memory for IN1 Start: 0x{acqCh1_start_address:x} Size: 0x{self.bytes_in_buffer:x} End: 0x{acqCh1_start_address + self.bytes_in_buffer:x}\n")
-
-        if (rp.rp_AcqAxiSetBufferSamples(rp.RP_CH_2, acqCh2_start_address, self.samples_in_buffer)) != rp.RP_OK:
-            print(">>> Error setting address for DMA mode for IN2")
-        print(f">>> Reserved memory for IN2 Start: 0x{acqCh2_start_address:x} Size: 0x{self.bytes_in_buffer:x} End: 0x{acqCh2_start_address + self.bytes_in_buffer:x}\n")
+        print(f">>> Reserved memory for OUT2 Start: 0x{genCh2_start_address:x} Size: 0x{self.bytes_in_DAC_buffer:x} End: 0x{genCh2_start_address+self.bytes_in_DAC_buffer:x}\n")
 
     def set_dec_factors(self):
         '''
@@ -206,20 +226,35 @@ class Server(DataStream):
         # Specify trigger source
         rp.rp_AcqSetTriggerSrc(trig_src)
 
+    def define_chirp(self):
+        '''
+        Define the transmit chirp.
+        Chirp is stored in self.chirp.
+
+        Parameters: None
+        Returns:
+        chirp (np arr)  chirp array
+        '''
+
+        fstart = self.centre_frequency-self.bandwidth/2
+        chirp_rate = self.bandwidth/self.sweep_time
+        t = np.linspace(0, self.sweep_time, int(self.samples_in_DAC_buffer), endpoint=False, dtype=np.float32)
+        phase = 2*np.pi*(fstart*t + 0.5*chirp_rate*t**2)
+        self.chirp = self.output_amplitude*np.sin(phase)
+        return self.chirp
+
     def config_DAC_output(self):
         '''
         Configure the DAC output
         '''
         
-        # Define waveform
-        w = max([int(self.output_frequency*self.samples_in_buffer*self.dec_DAC/125000000), 1])
-        waveformSize = int(self.bytes_in_buffer / 2)            # Samples are float32 which is 4 bytes, int16 is 2 bytes
-        t = np.linspace(0, 2*np.pi, waveformSize, endpoint=False, dtype=np.float32)
-        x = self.output_amplitude*np.sin(w*t)
-
+        # Define chirp
+        if self.chirp is None:
+            self.define_chirp()
+        
         # Configure DAC output
         rp.rp_GenSetAmplitudeAndOffsetOrigin(rp.RP_CH_1)
-        rp.rp_GenAxiWriteWaveform(rp.RP_CH_1, x)
+        rp.rp_GenAxiWriteWaveform(rp.RP_CH_1, self.chirp)
 
     def stop_DMA(self):
         '''
@@ -314,15 +349,15 @@ class Server(DataStream):
         (np array)              data read from buffer
         '''
         
-        samples_until_end = self.samples_in_buffer - start_pos
-        if samples_until_end >= self.samples_in_half_buffer:
+        samples_until_end = self.samples_in_ADC_buffer - start_pos
+        if samples_until_end >= self.samples_in_ADC_half_buffer:
             # No wraparound needed
-            raw = rp.rp_AcqAxiGetDataRawDirect(rp_channel, start_pos, self.samples_in_half_buffer)
+            raw = rp.rp_AcqAxiGetDataRawDirect(rp_channel, start_pos, self.samples_in_ADC_half_buffer)
             return np.frombuffer(raw[1][0], dtype=np.int16)
         else:
             # Split read across boundary
             raw1 = rp.rp_AcqAxiGetDataRawDirect(rp_channel, start_pos, samples_until_end)
-            raw2 = rp.rp_AcqAxiGetDataRawDirect(rp_channel, 0, self.samples_in_half_buffer - samples_until_end)
+            raw2 = rp.rp_AcqAxiGetDataRawDirect(rp_channel, 0, self.samples_in_ADC_half_buffer - samples_until_end)
             part1 = np.frombuffer(raw1[1][0], dtype=np.int16)
             part2 = np.frombuffer(raw2[1][0], dtype=np.int16)
             return np.concatenate((part1, part2))
@@ -340,7 +375,7 @@ class Server(DataStream):
         packets_sent = 0
 
         if sum(self.ADC_channel_status) == 2:
-            interleaved_data = np.zeros(self.samples_in_buffer, dtype=np.int16)
+            interleaved_data = np.zeros(self.samples_in_ADC_buffer, dtype=np.int16)
 
             self.start_DMG()
             self.start_DMA(trig_src)
@@ -349,7 +384,7 @@ class Server(DataStream):
 
             # same for both channels
             start_pos = rp.rp_AcqAxiGetWritePointerAtTrig(rp.RP_CH_1)[1]
-            half_boundary = (start_pos + self.samples_in_half_buffer) % self.samples_in_buffer
+            half_boundary = (start_pos + self.samples_in_ADC_half_buffer) % self.samples_in_ADC_buffer
             pStart = [start_pos, half_boundary]
 
             current_half = 0
@@ -358,9 +393,9 @@ class Server(DataStream):
             while packets_sent < packets_to_send:
                 current_pos = rp.rp_AcqAxiGetWritePointer(rp.RP_CH_1)[1]
 
-                offset = (current_pos-start_pos) % self.samples_in_buffer
+                offset = (current_pos-start_pos) % self.samples_in_ADC_buffer
 
-                current_half = offset > self.samples_in_half_buffer
+                current_half = offset > self.samples_in_ADC_half_buffer
 
                 if prev_half != current_half:
 
@@ -387,7 +422,7 @@ class Server(DataStream):
 
             # same for both channels
             start_pos = rp.rp_AcqAxiGetWritePointerAtTrig(channel)[1]
-            half_boundary = (start_pos + self.samples_in_half_buffer) % self.samples_in_buffer
+            half_boundary = (start_pos + self.samples_in_ADC_half_buffer) % self.samples_in_ADC_buffer
             pStart = [start_pos, half_boundary]
 
             current_half = 0
@@ -396,9 +431,9 @@ class Server(DataStream):
             while packets_sent < packets_to_send:
                 current_pos = rp.rp_AcqAxiGetWritePointer(channel)[1]
 
-                offset = (current_pos-start_pos) % self.samples_in_buffer
+                offset = (current_pos-start_pos) % self.samples_in_ADC_buffer
 
-                current_half = offset > self.samples_in_half_buffer
+                current_half = offset > self.samples_in_ADC_half_buffer
 
                 if prev_half != current_half:
 

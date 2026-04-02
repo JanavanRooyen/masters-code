@@ -73,7 +73,7 @@ class Client(DataStream):
         while True:
             
             # receive data
-            received_data = s.recv(self.bytes_in_buffer)
+            received_data = s.recv(self.bytes_in_ADC_buffer)
 
             # detect closed connection from server
             if not received_data:
