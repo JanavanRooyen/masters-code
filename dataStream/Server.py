@@ -5,6 +5,11 @@ from DataStream import *
 class Server(DataStream):
 
     def __init__(self):
+        '''
+        Create instance of Server object.
+        Loads variables from json and applies to relevant hardware to enable DMA and DMG.
+        '''
+
         super().__init__()
 
         # initialise data arrays for transmission
@@ -371,6 +376,10 @@ class Server(DataStream):
         packets_to_send (int)   limit on packets to send while streaming
         trig_src (rp obj)       rp object trigger source. Values: RP_TRIG_SRC_DISABLED, RP_TRIG_SRC_NOW, RP_TRIG_SRC_CHA_PE, RP_TRIG_SRC_CHA_NE, RP_TRIG_SRC_CHB_PE, RP_TRIG_SRC_CHB_NE, RP_TRIG_SRC_EXT_PE, RP_TRIG_SRC_EXT_NE, RP_TRIG_SRC_AWG_PE, RP_TRIG_SRC_AWG_NE
         '''
+
+        if self.sock is None:
+            print("Error: no socket connection.")
+            return
 
         packets_sent = 0
 
