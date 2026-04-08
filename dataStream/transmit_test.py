@@ -8,9 +8,12 @@ print("Transmitting...")
 
 def main():
     while True:
-        print(f"\nCurrent frequency: {serv.output_frequency}")
-        print(f"Current amplitude: {serv.output_amplitude}\n")
-        command = input('Commands: \n F to change the frequency\n A to change the output amplitude\n X to stop transmit \n')
+        print(f"\nCurrent frequency: {serv.centre_frequency/10**6} MHz")
+        print(f"Current amplitude: {serv.output_amplitude} V")
+        print(f"Current bandwidth: {serv.bandwidth/1000} kHz")
+        print(f"Current sweep time: {serv.sweep_time*1000} ms\n")
+        
+        command = input('Commands:\n F to change the centre frequency\n A to change the output amplitude\n B to change the bandwidth\n X to stop transmit \n')
 
         if command.lower() == 'x':
             serv.stop_DMG()
@@ -20,8 +23,17 @@ def main():
         elif command.lower() == 'f':
             freq = float(input("New frequency (MHz):\n"))
             serv.stop_DMG()
-            serv.output_frequency = freq*1000000
+            serv.centre_frequency = freq*1000000
             serv.enable_DMG()
+            serv.define_chirp()
+            serv.config_DAC_output()
+            serv.start_DMG()
+        elif command.lower() == 'b':
+            b = float(input("New bandwidth (kHz):\n"))
+            serv.stop_DMG()
+            serv.bandwidth = b*1000
+            serv.enable_DMG()
+            serv.define_chirp()
             serv.config_DAC_output()
             serv.start_DMG()
         elif command.lower() == 'a':
@@ -29,6 +41,7 @@ def main():
             serv.stop_DMG()
             serv.output_amplitude = amp
             serv.enable_DMG()
+            serv.define_chirp()
             serv.config_DAC_output()
             serv.start_DMG()
 
