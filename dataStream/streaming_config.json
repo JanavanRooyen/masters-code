@@ -10,12 +10,12 @@
         "channel_state_1": 1,
         "channel_state_2": 1,
         "output_type": "chirp",
-        "centre_frequency": 24525000,
-        "output_amplitude": 0.9
+        "centre_frequency": 16150000,
+        "output_amplitude": 1
     },
     "chirp": {
-        "bandwidth": 150000,
-        "sweep_time": 0.00033
+        "bandwidth": 100000,
+        "sweep_time": 0.007
     },
     "socket": {
         "IP": "10.42.0.42",
@@ -25,6 +25,9 @@
         "ADC_buffer_size_bytes": 7936
     },
     "file_manager": {
-        "chunk_length_samples": 9920
+        "chunk_time_seconds": 1
+    },
+    "streaming": {
+        "streaming_time_seconds": 2
     }
 }

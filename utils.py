@@ -2,9 +2,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 import xml.etree.ElementTree as ET
 import os
-
+import matplot2tikz
 
 # def return_list_file_names_in_dir
+
 def files_in_dir(folder):
     '''
     Return list of filenames in the provided directory
@@ -47,15 +48,15 @@ def read_bin(output_file):
     Returns:
     ch1_data (np.arr)   data from channel 1
     ch2_data (np.arr)   data from channel 2
-    header (np.arr)     binary file header (ADC CH1 state, ADC CH2 state, chunk 
-                        sample size)
+    header (np.arr)     binary file header (ADC CH1 state, ADC CH2 state, chunk time in seconds, chunk sample size, 
+                        streaming time in seconds, total packets sent])
     '''
 
     # read data from file
     with open(output_file, "rb") as f:
-        header = np.fromfile(f, dtype=np.int32, count=3)
+        header = np.fromfile(f, dtype=np.int32, count=6)
         data = np.fromfile(f, dtype='<i2')
-    
+
     # split data according to ADC channel states in header
     if header[1] and header[2]:
         ch1_data = data[0::2]
@@ -86,3 +87,13 @@ def read_spectrumAnalyser_XML(filename):
     data = np.array([float(x) for x in data_str.split(',')])
 
     return data
+
+# used for quick calculations for field fox analysis of chirps
+def req_video_sweep_time(tsweep, B, k=5):
+    return f"{(1*(10**6)/k)*(tsweep*(10**(-3))/(B*10**3))*10**3} ms"
+
+def calc_fchirp(B, tsweep, points=401):
+    return f"{points*(B*10**3)/(1*10**6*tsweep*10**(-3))*10**(-3)} kHz"
+
+def calc_fvid(t, points=401):
+    return f"{points/t} kHz"
