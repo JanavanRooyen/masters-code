@@ -30,7 +30,7 @@ class StreamingManager():
         self.server_thread.start()
 
         # wait for server to start
-        time.sleep(5)
+        time.sleep(10)
 
         # start client
         self.client_thread.start()

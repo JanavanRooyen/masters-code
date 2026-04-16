@@ -1,6 +1,7 @@
 import rp
 from rp_overlay import overlay
 from DataStream import *
+from utils import *
 
 class Server(DataStream):
 
@@ -97,15 +98,16 @@ class Server(DataStream):
 
         # ----- ACQ Memory -----
         acqCh1_start_address = dm_start_address
-        acqCh2_start_address = int(dm_start_address + min_addr_diff*2)
+        acqCh2_start_address = round_up_to_mul(dm_start_address + self.bytes_in_ADC_buffer, min_addr_diff)
 
        # ----- GEN Memory -----
-        genCh1_start_address = int(dm_start_address + min_addr_diff*4)
-        
-        if self.bytes_in_DAC_buffer%4096 == 0:
-            genCh2_start_address = int(genCh1_start_address + self.bytes_in_DAC_buffer)
-        else:
-            genCh2_start_address = int(genCh1_start_address + self.bytes_in_DAC_buffer + min_addr_diff-(self.bytes_in_DAC_buffer%min_addr_diff))
+        genCh1_start_address = round_up_to_mul(acqCh2_start_address + self.bytes_in_ADC_buffer, min_addr_diff)
+        genCh2_start_address = round_up_to_mul(genCh1_start_address + self.bytes_in_DAC_buffer, min_addr_diff)
+
+        # if self.bytes_in_DAC_buffer%4096 == 0:
+        #     genCh2_start_address = int(genCh1_start_address + self.bytes_in_DAC_buffer)
+        # else:
+        #     genCh2_start_address = int(genCh1_start_address + self.bytes_in_DAC_buffer + min_addr_diff-(self.bytes_in_DAC_buffer%min_addr_diff))
     
         ###########################
         # Reserve Memory
@@ -262,7 +264,7 @@ class Server(DataStream):
 
         # Define waveform
         w = max([int(self.centre_frequency*self.samples_in_DAC_buffer*self.dec_DAC/125000000), 1])
-        waveformSize = int(self.bytes_in_buffer / 2)            # Samples are float32 which is 4 bytes, int16 is 2 bytes
+        waveformSize = int(self.samples_in_DAC_buffer)            # Samples are float32 which is 4 bytes, int16 is 2 bytes
         t = np.linspace(0, 2*np.pi, waveformSize, endpoint=False, dtype=np.float32)
         self.output_signal = self.output_amplitude*np.sin(w*t)
         return self.output_signal

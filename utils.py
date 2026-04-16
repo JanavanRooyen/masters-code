@@ -6,6 +6,12 @@ import matplot2tikz
 
 # def return_list_file_names_in_dir
 
+def round_up_to_mul(num, div):
+    if num%div==0:
+        return num
+    else:
+        return num + div-(num%div)
+
 def files_in_dir(folder):
     '''
     Return list of filenames in the provided directory
@@ -97,3 +103,10 @@ def calc_fchirp(B, tsweep, points=401):
 
 def calc_fvid(t, points=401):
     return f"{points/t} kHz"
+
+
+def find_jumps(data):
+    jump_idx = []
+    for i in range(0, len(data), 2):
+        if abs(data[i]-data[i+1]) > 100:
+            jump_idx.append(i)

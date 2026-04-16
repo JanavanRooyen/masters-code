@@ -39,28 +39,48 @@ class Client(DataStream):
         self.output_file = self.output_file[:-8] + ''.join(counter_suffix) + self.output_file[-4:]
         return self.output_file
 
-    def create_hd5f(self):
+    def create_hd5f(self, fileDate = None, fileTime = None):
 
-        files = [x for x in str(os.listdir(((self.dir / 'data').resolve()))) if f"{self.date}_{self.time}" in x]
-        # read bin data and append into one array per channel
+        if fileDate is None and fileTime is None:
+            binary_files = [x for x in os.listdir((self.dir / 'data').resolve()) if f"{self.date}_{self.time}" in x]
+        else:
+            binary_files = [x for x in os.listdir((self.dir / 'data').resolve()) if f"{fileDate}_{fileTime}" in x]
 
-        # with h5py.File(self.hdf5_output_file, 'w') as f:
-        #     raw_data = f.create_group("raw_data")
-        #     # create a group for each red pitaya
-        #     rp1 = raw_data.create_group("rp1")
+        ch1_data = np.zeros(int(self.packets_to_send*self.samples_in_ADC_half_buffer))
+        ch2_data = np.zeros(int(self.packets_to_send*self.samples_in_ADC_half_buffer))
+        pointer = 0
 
-        #     # create dataset for each ADC channel
-        #     rp1.create_dataset("ch1", data=)
-        #     rp1.create_group("ch2")
+        for file in binary_files:
+            data1, data2, header = self.read_bin(str((self.dir/'data'/file).resolve()))
+            if data1 is not None and data2 is not None:
+                ch1_data[pointer:pointer+len(data1)] = data1
+                ch2_data[pointer:pointer+len(data2)] = data2
+                pointer += len(data1)
+            elif data1 is not None:
+                ch1_data[pointer:pointer+len(data1)] = data1
+                pointer += len(data1)
+            else:
+                ch2_data[pointer:pointer+len(data2)] = data2
+                pointer += len(data2)
+        
 
-        #     config = f.create_group("config")
-        #     config.attrs["CH1_status"] = self.ADC_channel_status[0]
-        #     config.attrs["CH2_status"] = self.ADC_channel_status[1]
-        #     config.attrs["chunk_time"] = self.chunk_time
-        #     config.attrs["samples_per_chunk"] = self.chunk_length
-        #     config.attrs["total_streaming_time"] = self.streaming_time
-        #     config.attrs["total_packets_sent"] = self.packets_to_send
+        with h5py.File(self.hdf5_output_file, 'w') as f:
+            raw_data = f.create_group("raw_data")
+            # create a group for each red pitaya
+            rp1 = raw_data.create_group("rp1")
 
+            # create dataset for each ADC channel
+            rp1.create_dataset("ch1", data=ch1_data)
+            rp1.create_dataset("ch2", data=ch2_data)
+
+            config = f.create_group("config")
+            config.attrs["CH1_status"] = header[0]
+            config.attrs["CH2_status"] = header[1]
+            config.attrs["chunk_time"] = header[2]
+            config.attrs["samples_per_chunk"] = header[3]
+            config.attrs["total_streaming_time"] = header[4]
+            config.attrs["total_packets_sent"] = header[5]
+        
 
     def client(self):
         '''
@@ -109,3 +129,49 @@ class Client(DataStream):
                 file.write(self.header.tobytes())
         
         wait = True
+
+    def read_hd5f_dataset(self, rp=0, ch=0, file=None):
+        redpitayas = ['rp1']
+        channels = ['ch1', 'ch2']
+
+        if file is None:
+            hdf5_file = self.hdf5_output_file
+        else:
+            hdf5_file = file
+
+        with h5py.File(hdf5_file, 'r') as f:
+            data = f['raw_data'][redpitayas[rp]][channels[ch]][()]
+
+        return data
+
+    def read_bin(self, output_file):
+        '''
+        Read output binary files from data streaming.
+
+        Parameters:
+        output_file (str)   binary file with data
+
+        Returns:
+        ch1_data (np.arr)   data from channel 1
+        ch2_data (np.arr)   data from channel 2
+        header (np.arr)     binary file header (ADC CH1 state, ADC CH2 state, chunk time in seconds, chunk sample size, 
+                            streaming time in seconds, total packets sent])
+        '''
+
+        # read data from file
+        with open(output_file, "rb") as f:
+            header = np.fromfile(f, dtype=np.int32, count=6)
+            data = np.fromfile(f, dtype='<i2')
+
+        # split data according to ADC channel states in header
+        if header[1] and header[2]:
+            ch1_data = data[0::2]
+            ch2_data = data[1::2]
+        elif header[1]:
+            ch1_data == data
+            ch2_data = None
+        else:
+            ch1_data = None
+            ch2_data = data
+            
+        return ch1_data, ch2_data, header
