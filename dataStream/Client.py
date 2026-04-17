@@ -21,7 +21,9 @@ class Client(DataStream):
         self.hdf5_output_file = str((self.dir / 'data' /f"{self.date}_{self.time}.hdf5").resolve())
         
         # binary files header
-        self.header = np.array([self.ADC_channel_status[0], self.ADC_channel_status[1], self.chunk_time, self.chunk_length, self.streaming_time, self.packets_to_send], dtype=np.int32)
+        header_values = [(self.ADC_channel_status[0], self.ADC_channel_status[1], self.chunk_time, self.
+        chunk_length, self.streaming_time, self.packets_to_send)]
+        self.header = np.array(header_values, dtype=[('ch1', np.int8), ('ch2', np.int8), ('chunk_time', np.float16), ('chunk_length', np.int32), ('streaming_time', np.int16), ('packets_to_send', np.int32)])
 
     def update_output_file(self, file_counter):
         '''
@@ -74,12 +76,12 @@ class Client(DataStream):
             rp1.create_dataset("ch2", data=ch2_data)
 
             config = f.create_group("config")
-            config.attrs["CH1_status"] = header[0]
-            config.attrs["CH2_status"] = header[1]
-            config.attrs["chunk_time"] = header[2]
-            config.attrs["samples_per_chunk"] = header[3]
-            config.attrs["total_streaming_time"] = header[4]
-            config.attrs["total_packets_sent"] = header[5]
+            config.attrs["CH1_status"] = self.header[0][0]
+            config.attrs["CH2_status"] = self.header[0][1]
+            config.attrs["chunk_time"] = self.header[0][2]
+            config.attrs["samples_per_chunk"] = self.header[0][3]
+            config.attrs["total_streaming_time"] = self.header[0][4]
+            config.attrs["total_packets_sent"] = self.header[0][5]
         
 
     def client(self):
@@ -158,17 +160,24 @@ class Client(DataStream):
                             streaming time in seconds, total packets sent])
         '''
 
+
         # read data from file
         with open(output_file, "rb") as f:
-            header = np.fromfile(f, dtype=np.int32, count=6)
+            header = np.array([(0, 0, 0, 0, 0, 0)], dtype=[('ch1', np.int8), ('ch2', np.int8), ('chunk_time', np.float16), ('chunk_length', np.int32), ('streaming_time', np.int16), ('packets_to_send', np.int32)])
+            header[0][0] = np.fromfile(f, dtype=np.int8, count=1)[0]
+            header[0][1] = np.fromfile(f, dtype=np.int8, count=1)[0]
+            header[0][2] = np.fromfile(f, dtype=np.float16, count=1)[0]
+            header[0][3] = np.fromfile(f, dtype=np.int32, count=1)[0]
+            header[0][4] = np.fromfile(f, dtype=np.int16, count=1)[0]
+            header[0][5] = np.fromfile(f, dtype=np.int32, count=1)[0]
             data = np.fromfile(f, dtype='<i2')
 
         # split data according to ADC channel states in header
-        if header[1] and header[2]:
+        if header[0][0] and header[0][1]:
             ch1_data = data[0::2]
             ch2_data = data[1::2]
-        elif header[1]:
-            ch1_data == data
+        elif header[0][0]:
+            ch1_data = data
             ch2_data = None
         else:
             ch1_data = None

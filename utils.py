@@ -7,10 +7,7 @@ import matplot2tikz
 # def return_list_file_names_in_dir
 
 def round_up_to_mul(num, div):
-    if num%div==0:
-        return num
-    else:
-        return num + div-(num%div)
+    return num + div-(num%div)
 
 def files_in_dir(folder):
     '''
@@ -107,6 +104,7 @@ def calc_fvid(t, points=401):
 
 def find_jumps(data):
     jump_idx = []
-    for i in range(0, len(data), 2):
-        if abs(data[i]-data[i+1]) > 100:
+    for i in range(0, len(data)-1):
+        if abs(data[i]-data[i+1]) > 800:
             jump_idx.append(i)
+    return jump_idx

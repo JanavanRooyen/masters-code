@@ -401,6 +401,9 @@ class Server(DataStream):
         trig_src (rp obj)       rp object trigger source. Values: RP_TRIG_SRC_DISABLED, RP_TRIG_SRC_NOW, RP_TRIG_SRC_CHA_PE, RP_TRIG_SRC_CHA_NE, RP_TRIG_SRC_CHB_PE, RP_TRIG_SRC_CHB_NE, RP_TRIG_SRC_EXT_PE, RP_TRIG_SRC_EXT_NE, RP_TRIG_SRC_AWG_PE, RP_TRIG_SRC_AWG_NE
         '''
 
+        local_data_CH1 = np.empty(int(self.packets_to_send*self.samples_in_ADC_half_buffer))
+        local_data_CH2 = np.empty(int(self.packets_to_send*self.samples_in_ADC_half_buffer))
+
         if self.sock is None:
             print("Error: no socket connection.")
             return
@@ -439,7 +442,13 @@ class Server(DataStream):
                     interleaved_data[1::2] = self.data_CH2
                     # send data from both channels
                     self.conn.sendall(interleaved_data.tobytes())
-
+                    
+                    start = packets_sent*self.samples_in_ADC_half_buffer
+                    end = start + self.samples_in_ADC_half_buffer
+                    
+                    local_data_CH1[start:end] = self.data_CH1
+                    local_data_CH2[start:end] = self.data_CH2
+                    
                     packets_sent += 1
 
                     prev_half = current_half
@@ -479,6 +488,8 @@ class Server(DataStream):
 
                     prev_half = current_half
     
+        np.save('local_data_CH1', local_data_CH1)
+        np.save('local_data_CH2', local_data_CH2)
     
     def stream_ADC_to_local_file(self, half_buffers_to_read, trig_src, output_file):
         packets_sent = 0
