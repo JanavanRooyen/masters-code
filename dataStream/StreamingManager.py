@@ -54,5 +54,3 @@ class StreamingManager():
         '''
 
         subprocess.run([(self.dir / "start_remote_server.sh").resolve()])
-
-        

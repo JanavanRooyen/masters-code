@@ -11,7 +11,7 @@
         "channel_state_2": 0,
         "output_type": "constant_frequency",
         "centre_frequency": 1000,
-        "output_amplitude": 0.9
+        "output_amplitude": 1
     },
     "chirp": {
         "bandwidth": 100,
