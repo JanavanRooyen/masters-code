@@ -10,8 +10,8 @@ def main():
     while True:
         print(f"\nCurrent frequency: {serv.centre_frequency/10**6} MHz")
         print(f"Current amplitude: {serv.output_amplitude} V")
-        print(f"Current bandwidth: {serv.bandwidth/1000} kHz")
-        print(f"Current sweep time: {serv.sweep_time*1000} ms\n")
+        # print(f"Current bandwidth: {serv.bandwidth/1000} kHz")
+        # print(f"Current sweep time: {serv.sweep_time*1000} ms\n")
         
         command = input('Commands:\n F to change the centre frequency\n A to change the output amplitude\n B to change the bandwidth\n X to stop transmit \n')
 

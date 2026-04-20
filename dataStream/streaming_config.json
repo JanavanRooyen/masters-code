@@ -10,12 +10,12 @@
         "channel_state_1": 1,
         "channel_state_2": 0,
         "output_type": "constant_frequency",
-        "centre_frequency": 1000,
-        "output_amplitude": 1
+        "centre_frequency": 16150000,
+        "output_amplitude": 0.1
     },
     "chirp": {
-        "bandwidth": 100,
-        "sweep_time": 0.06
+        "bandwidth": 100000,
+        "sweep_time": 0.05
     },
     "socket": {
         "IP": "10.42.0.42",
