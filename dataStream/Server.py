@@ -280,9 +280,17 @@ class Server(DataStream):
             elif self.output_type == "constant_frequency":
                 self.define_single_freq_signal()
 
-        # Configure DAC output
-        rp.rp_GenSetAmplitudeAndOffsetOrigin(rp.RP_CH_1)
-        rp.rp_GenAxiWriteWaveform(rp.RP_CH_1, self.output_signal)
+
+        # Configure DAC output for OUT1
+        if self.DAC_channel_status[0]:
+            rp.rp_GenSetAmplitudeAndOffsetOrigin(rp.RP_CH_1)
+            rp.rp_GenAxiWriteWaveform(rp.RP_CH_1, self.output_signal)
+
+        # Configure DAC output for OUT2
+        if self.DAC_channel_status[1]:
+            rp.rp_GenSetAmplitudeAndOffsetOrigin(rp.RP_CH_2)
+            rp.rp_GenAxiWriteWaveform(rp.RP_CH_2, self.output_signal)
+        
 
     def stop_DMA(self):
         '''
