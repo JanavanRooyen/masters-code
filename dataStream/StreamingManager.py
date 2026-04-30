@@ -19,6 +19,23 @@ class StreamingManager():
         self.client_thread = threading.Thread(target=clientObj.client)
         self.dir = Path(__file__).parent
 
+        self.remote_programs = {
+            'stream':   'stream_server.py',
+            'loop-back':    'loopBack_server.py'
+        }
+
+        print("Select a remote program:")
+        while True:
+            for x in list(self.remote_programs.keys()):
+                print(x)
+            program = input("> ")
+            if program in self.remote_programs.keys():
+                self.program = self.remote_programs[program]
+                break
+            print("Not available. Please select one of the following programs:")
+
+
+
     def start_stream(self):
         '''
         Start the server and client processes in separate threads for streaming.
@@ -26,6 +43,7 @@ class StreamingManager():
         Parameters: None
         Returns:    None
         '''
+
         # start remote server
         self.server_thread.start()
 
@@ -53,4 +71,6 @@ class StreamingManager():
         Returns:    None
         '''
 
-        subprocess.run([(self.dir / "start_remote_server.sh").resolve()])
+        subprocess.run(['ssh', '-t', 'root@10.42.0.42', f"bash -l -c 'python3 {self.program}'"], text=True)
+
+# ssh -t root@10.42.0.42 'bash -l -c "python3 {file}"'

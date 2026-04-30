@@ -3,7 +3,7 @@
 from Server import *
 
 serv = Server()
-serv.start_DMG()
+serv.start_DMG_sync()
 print("Transmitting...")
 
 def main():

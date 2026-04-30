@@ -4,6 +4,7 @@ import xml.etree.ElementTree as ET
 import os
 import matplot2tikz
 import json
+plt.style.use('thesis.mplstyle')
 
 # def return_list_file_names_in_dir
 
@@ -42,37 +43,37 @@ def quickPlot(data, x_axis=np.zeros(1)):
     plt.show()
     # plt.pause(0.1)
 
-def read_bin(output_file):
-    '''
-    Read output binary files from data streaming.
+# def read_bin(output_file):
+#     '''
+#     Read output binary files from data streaming.
 
-    Parameters:
-    output_file (str)   binary file with data
+#     Parameters:
+#     output_file (str)   binary file with data
 
-    Returns:
-    ch1_data (np.arr)   data from channel 1
-    ch2_data (np.arr)   data from channel 2
-    header (np.arr)     binary file header (ADC CH1 state, ADC CH2 state, chunk time in seconds, chunk sample size, 
-                        streaming time in seconds, total packets sent])
-    '''
+#     Returns:
+#     ch1_data (np.arr)   data from channel 1
+#     ch2_data (np.arr)   data from channel 2
+#     header (np.arr)     binary file header (ADC CH1 state, ADC CH2 state, chunk time in seconds, chunk sample size, 
+#                         streaming time in seconds, total packets sent])
+#     '''
 
-    # read data from file
-    with open(output_file, "rb") as f:
-        header = np.fromfile(f, dtype=np.int32, count=6)
-        data = np.fromfile(f, dtype='<i2')
+#     # read data from file
+#     with open(output_file, "rb") as f:
+#         header = np.fromfile(f, dtype=np.int32, count=6)
+#         data = np.fromfile(f, dtype='<i2')
 
-    # split data according to ADC channel states in header
-    if header[1] and header[2]:
-        ch1_data = data[0::2]
-        ch2_data = data[1::2]
-    elif header[1]:
-        ch1_data == data
-        ch2_data = None
-    else:
-        ch1_data = None
-        ch2_data = data
+#     # split data according to ADC channel states in header
+#     if header[1] and header[2]:
+#         ch1_data = data[0::2]
+#         ch2_data = data[1::2]
+#     elif header[1]:
+#         ch1_data == data
+#         ch2_data = None
+#     else:
+#         ch1_data = None
+#         ch2_data = data
         
-    return ch1_data, ch2_data, header
+#     return ch1_data, ch2_data, header
 
 def read_spectrumAnalyser_XML(filename):
     '''

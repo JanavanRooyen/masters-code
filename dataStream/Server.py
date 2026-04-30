@@ -2,6 +2,7 @@ import rp
 from rp_overlay import overlay
 from DataStream import *
 from utils import *
+from time import perf_counter
 
 class Server(DataStream):
 
@@ -205,7 +206,7 @@ class Server(DataStream):
         # Specify the acquisition trigger
         rp.rp_AcqSetTriggerLevel(rp.RP_T_CH_2, self.trig_lvl)
 
-    def start_DMG(self):
+    def start_DMG_sync(self):
         '''
         Start DM Generation
 
@@ -215,6 +216,24 @@ class Server(DataStream):
         rp.rp_GenOutEnableSync(True)
         rp.rp_GenSynchronise()
         print(">>> DMG started")
+
+
+    def start_DMG_async(self, delay):
+        rp.rp_GenTriggerSource(rp.RP_CH_1, rp.RP_GEN_TRIG_SRC_INTERNAL)
+        rp.rp_GenOutEnableSync(True)
+        print(">>> Starting DMG asynchronously...")
+        rp.rp_GenTriggerOnly(rp.RP_CH_1)
+        
+        t1 = perf_counter()
+        end = perf_counter() + delay
+        while perf_counter() < end:
+            pass
+        t2 = perf_counter()
+
+        rp.rp_GenTriggerOnly(rp.RP_CH_2)
+        print(">>> DMG started")
+        print(f"Delay estimate: {(t2-t1)*1e6} us")
+
 
     def start_DMA(self, trig_src):
         '''
@@ -400,9 +419,9 @@ class Server(DataStream):
         
 
     # CLEAN THIS UP! (ideally deal with 1 or 2 channels more elegantly)
-    def stream_data(self, packets_to_send, trig_src):
+    def stream_DMA(self, packets_to_send, trig_src):
         '''
-        Start DMA and DMG, and continously stream ADC data to client until the specified number of packets has been sent.
+        Start DMA, and continously stream ADC data to client until the specified number of packets has been sent.
 
         Parameters:
         packets_to_send (int)   limit on packets to send while streaming
@@ -421,7 +440,6 @@ class Server(DataStream):
         if sum(self.ADC_channel_status) == 2:
             interleaved_data = np.zeros(self.samples_in_ADC_buffer, dtype=np.int16)
 
-            self.start_DMG()
             self.start_DMA(trig_src)
 
             self.wait_for_trigger()
@@ -465,7 +483,6 @@ class Server(DataStream):
             channels = [rp.RP_CH_1, rp.RP_CH_2]
             channel = channels[self.ADC_channel_status.index(1)]
             
-            self.start_DMG()
             self.start_DMA(trig_src)
 
             self.wait_for_trigger()

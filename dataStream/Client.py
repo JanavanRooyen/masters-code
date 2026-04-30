@@ -17,6 +17,7 @@ class Client(DataStream):
         start_time = datetime.now()
         self.date = start_time.date().strftime("%Y-%m-%d")
         self.time = start_time.time().strftime("%H%M%S")
+        self.output_file_template = str((self.dir / 'data' /f"{self.date}_{self.time}").resolve())
         self.output_file = str((self.dir / 'data' /f"{self.date}_{self.time}_0000.bin").resolve())
         self.hdf5_output_file = str((self.dir / 'data' /f"{self.date}_{self.time}.hdf5").resolve())
         
@@ -40,6 +41,22 @@ class Client(DataStream):
         counter_suffix[-len(file_counter_str):] = file_counter_str
         self.output_file = self.output_file[:-8] + ''.join(counter_suffix) + self.output_file[-4:]
         return self.output_file
+    
+    def get_next_output_file(self,file_counter, filename):
+        '''
+        get the self.output_file name with the updated numerical value, without updating self.output_file
+
+        Parameters:
+        file_counter (int)      Number to update the value to
+
+        Returns:
+        self.output_file (str)  Updated file name
+        '''
+        file_counter_str = str(file_counter)
+        counter_suffix = [i for i in filename[-8:-4]]
+        counter_suffix[-len(file_counter_str):] = file_counter_str
+        output_file = filename[:-8] + ''.join(counter_suffix) + filename[-4:]
+        return output_file
 
     def create_hd5f(self, fileDate = None, fileTime = None):
 
