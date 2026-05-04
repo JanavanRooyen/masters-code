@@ -1,19 +1,25 @@
 from datetime import datetime
-from DataStream import *
+# from DataStream import *
+import numpy as np
 import h5py
 import time
 import os
+import StreamConfig
+import socket
+from pathlib import Path
 
-class Client(DataStream):
+class Client():
     
-    def __init__(self):
-        super().__init__()
+    def __init__(self, config: StreamConfig):
+
+        self.config = config
 
         #####################
         # Data Output Config
         #####################
 
         # output file
+        self.dir = Path(__file__).parent
         start_time = datetime.now()
         self.date = start_time.date().strftime("%Y-%m-%d")
         self.time = start_time.time().strftime("%H%M%S")
@@ -22,8 +28,8 @@ class Client(DataStream):
         self.hdf5_output_file = str((self.dir / 'data' /f"{self.date}_{self.time}.hdf5").resolve())
         
         # binary files header
-        header_values = [(self.ADC_channel_status[0], self.ADC_channel_status[1], self.chunk_time, self.
-        chunk_length, self.streaming_time, self.packets_to_send)]
+        header_values = [(self.config.ADC_channel_status[0], self.config.ADC_channel_status[1], self.config.chunk_time, self.config.
+        chunk_length, self.config.streaming_time, self.config.packets_to_send)]
         self.header = np.array(header_values, dtype=[('ch1', np.int8), ('ch2', np.int8), ('chunk_time', np.float16), ('chunk_length', np.int32), ('streaming_time', np.int16), ('packets_to_send', np.int32)])
 
     def update_output_file(self, file_counter):
@@ -111,7 +117,7 @@ class Client(DataStream):
         '''
         
         # Initialise variables
-        num_of_ADC = sum(self.ADC_channel_status)   # streaming channels
+        num_of_ADC = sum(self.config.ADC_channel_status)   # streaming channels
         written_bytes = 0                           # track bytes in open file
         chunk_count = 0                             # chunk num for file name
 
@@ -121,13 +127,13 @@ class Client(DataStream):
 
         # connect to socket
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.connect((self.hostIP, self.port))
+        s.connect((self.config.hostIP, self.config.port))
 
         # receive and write data
         while True:
             
             # receive data
-            received_data = s.recv(self.bytes_in_ADC_buffer)
+            received_data = s.recv(self.config.bytes_in_ADC_buffer)
 
             # detect closed connection from server
             if not received_data:
@@ -140,7 +146,7 @@ class Client(DataStream):
             written_bytes += len(received_data)
 
             # roll to next file when chunk limit reached
-            if written_bytes >= num_of_ADC*2*self.chunk_length:
+            if written_bytes >= num_of_ADC*2*self.config.chunk_length:
                 file.close()
                 chunk_count += 1
                 written_bytes = 0
