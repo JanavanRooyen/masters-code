@@ -105,9 +105,8 @@ class Client():
             config.attrs["samples_per_chunk"] = self.header[0][3]
             config.attrs["total_streaming_time"] = self.header[0][4]
             config.attrs["total_packets_sent"] = self.header[0][5]
-        
 
-    def client(self):
+    def client(self, client_socket: socket):
         '''
         Client software for data streaming.
         Connects to socket, receives data and writes to the output file.
@@ -125,9 +124,9 @@ class Client():
         file = open(self.output_file, 'wb')
         file.write(self.header.tobytes())
 
-        # connect to socket
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.connect((self.config.hostIP, self.config.port))
+        s = client_socket
+
+        print("Receiving data...")
 
         # receive and write data
         while True:
@@ -153,7 +152,6 @@ class Client():
                 file = open(self.update_output_file(chunk_count), 'wb')
                 file.write(self.header.tobytes())
         
-        wait = True
 
     def read_hd5f_dataset(self, rp=0, ch=0, file=None):
         redpitayas = ['rp1']

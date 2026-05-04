@@ -61,9 +61,10 @@ class Server():
 
         # listen for connections
         self.sock.listen()
-        print(">>> Socket is listening...")
 
+    def accept_client_connection(self):
         # accept connection from client
+        print(f">>> Waiting for client connection")
         self.conn, addr = self.sock.accept()
         print(f">>> Connected by {addr}\n")
 
@@ -382,6 +383,12 @@ class Server():
 
         self.sock.close()
         # print(">>> Socket closed.")
+    
+    def close_connection(self):
+        '''
+        Close socket connection, whilst keeping socket open
+        '''
+        self.conn.close()
 
     def stop_streaming(self):
         '''
@@ -513,9 +520,9 @@ class Server():
                     packets_sent += 1
 
                     prev_half = current_half
-    
-        np.save('local_data_CH1', local_data_CH1)
-        np.save('local_data_CH2', local_data_CH2)
+
+        print("Streaming completed")
+
     
     def stream_ADC_to_local_file(self, half_buffers_to_read, trig_src, output_file):
         packets_sent = 0
