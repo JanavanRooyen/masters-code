@@ -17,6 +17,12 @@ class DataAnalysis():
         time_axis_chunk = None
         frequency_axis_chunk = None
 
+        self.max_range_interest = 50e3
+        self.N_min = int((2*self.max_range_interest/3e8)*(125e6/self.dec_ADC))
+        self.N_max = int(0.9*self.sweep_time*125e6/self.dec_ADC)
+        self.range_res = 3e8/(2*self.bandwidth) * (self.N_max)/(self.N_max - self.N_min)
+
+
     def _load_config(self):
         filename = self.filename_template + '.json'
         with open(filename) as f:
@@ -92,35 +98,6 @@ class DataAnalysis():
 
         return data
 
-    def bin_to_rd_movie(self, ch=0):
-        pass
-
-    def bin_to_rd(self, file_counter, ch=0):
-        filename = self.get_numbered_bin(file_counter)
-
-        if ch==0:
-            data, _ = self.read_bin(file_counter)
-        else:
-            _, data = self.read_bin(file_counter)
-
-        N_fast = self.samples_in_DAC_buffer//self.dec_ADC
-        N_slow = np.size(data)//N_fast
-
-        sf_mat = np.resize(data, (N_slow, N_fast))
-        sf_mat_rg = sf_mat[:, 10:np.shape(sf_mat)[1]//2]
-        sb_mat = np.fft.fft(sf_mat_rg, axis=1)
-        db_mat = np.fft.fft(sb_mat, axis=0)
-        rd = db_mat[:, 0:np.shape(db_mat)[1]//2]
-        self.view_rd(rd)
-
-    def view_rd(self, rd):
-        rd_dB = 10*np.log10(abs(rd))
-        minVal = np.min(rd_dB)
-        maxVal = np.max(rd_dB)
-        plt.imshow(rd_dB, interpolation='nearest', vmin=minVal, vmax = maxVal)
-        plt.colorbar()
-        plt.show()       
-
     def view_bin(self, counter, ch=0):
         if ch==0:
             data, _ = self.read_bin(counter)
@@ -180,3 +157,44 @@ class DataAnalysis():
             ch2_data = data
             
         return ch1_data, ch2_data
+    
+    ###############################
+    # Range Doppler Maps
+    ###############################
+    def bin_to_rd_movie(self, ch=0):
+        pass
+
+    def bin_to_rd(self, file_counter, ch=0):
+        filename = self.get_numbered_bin(file_counter)
+
+        if ch==0:
+            data, _ = self.read_bin(file_counter)
+        else:
+            _, data = self.read_bin(file_counter)
+        
+        data = data.astype(np.float32)
+
+        N_fast = self.samples_in_DAC_buffer//self.dec_ADC
+        N_slow = np.size(data)//N_fast
+
+        sf_mat = np.resize(data, (N_slow, N_fast))
+        sf_mat_rg = sf_mat[:, self.N_min:self.N_max] # range gate
+        
+        # Add this before the range FFT:
+        # sf_mat_rg -= sf_mat_rg.mean(axis=1, keepdims=True)
+        
+        sb_mat = np.fft.fft(sf_mat_rg, axis=1)
+        doppBeat_mat = np.fft.fft(sb_mat, axis=0)
+        rd = sb_mat[:, 0:np.shape(sb_mat)[1]//2] # isolate first half
+    
+        return rd
+
+    def view_rd(self, file_counter, ch=0):
+        rd = self.bin_to_rd(file_counter, ch)
+        rd_dB = 10*np.log10(abs(rd))
+        minVal = np.min(rd_dB)
+        maxVal = np.max(rd_dB)
+        img_obj = plt.imshow(rd_dB, interpolation='nearest', vmin=minVal, vmax = maxVal, aspect='auto')
+        plt.colorbar()
+        plt.show()      
+        return img_obj 

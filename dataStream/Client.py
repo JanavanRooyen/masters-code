@@ -103,7 +103,7 @@ class Client():
             written_bytes += len(received_data)
 
             # roll to next file when chunk limit reached
-            if written_bytes >= num_of_ADC*2*self.config.chunk_length:
+            if written_bytes > num_of_ADC*2*self.config.chunk_length:
                 file.close()
                 chunk_count += 1
                 written_bytes = 0

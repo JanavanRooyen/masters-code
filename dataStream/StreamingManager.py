@@ -22,10 +22,10 @@ class StreamingManager():
 
         self.dir = Path(__file__).parent
 
-        self.remote_programs = {
-            'stream':   'stream_server.py',
-            'loop-back':    'loopBack_server.py'
-        }
+        # self.remote_programs = {
+        #     'stream':   'stream_server.py',
+        #     'loop-back':    'loopBack_server.py'
+        # }
 
         # print("Select a remote program:")
         # while True:

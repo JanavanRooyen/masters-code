@@ -3,7 +3,7 @@
         "adc_decimation": 64,
         "channel_state_1": 1,
         "channel_state_2": 0,
-        "trigger_level": 0.2
+        "trigger_level": 0
     },
     "DAC": {
         "dac_decimation": 1,
@@ -15,7 +15,7 @@
     },
     "chirp": {
         "bandwidth": 100000,
-        "sweep_time": 0.00033
+        "sweep_time": 0.062
     },
     "socket": {
         "IP": "10.42.0.42",
@@ -25,9 +25,9 @@
         "ADC_buffer_size_bytes": 8192
     },
     "file_manager": {
-        "chunk_time_seconds": 0.5
+        "chunk_time_seconds": 30
     },
     "streaming": {
-        "streaming_time_seconds": 0.5
+        "streaming_time_seconds": 30
     }
 }

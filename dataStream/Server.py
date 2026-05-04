@@ -427,7 +427,7 @@ class Server():
         
 
     # CLEAN THIS UP! (ideally deal with 1 or 2 channels more elegantly)
-    def stream_DMA(self, packets_to_send, trig_src):
+    def stream_DMA(self, packets_to_send, trig_src=rp.RP_TRIG_SRC_AWG_PE):
         '''
         Start DMA, and continously stream ADC data to client until the specified number of packets has been sent.
 
@@ -435,9 +435,6 @@ class Server():
         packets_to_send (int)   limit on packets to send while streaming
         trig_src (rp obj)       rp object trigger source. Values: RP_TRIG_SRC_DISABLED, RP_TRIG_SRC_NOW, RP_TRIG_SRC_CHA_PE, RP_TRIG_SRC_CHA_NE, RP_TRIG_SRC_CHB_PE, RP_TRIG_SRC_CHB_NE, RP_TRIG_SRC_EXT_PE, RP_TRIG_SRC_EXT_NE, RP_TRIG_SRC_AWG_PE, RP_TRIG_SRC_AWG_NE
         '''
-
-        local_data_CH1 = np.empty(int(packets_to_send*self.config.samples_in_ADC_half_buffer))
-        local_data_CH2 = np.empty(int(packets_to_send*self.config.samples_in_ADC_half_buffer))
 
         if self.sock is None:
             print("Error: no socket connection.")
@@ -479,9 +476,6 @@ class Server():
                     
                     start = packets_sent*self.config.samples_in_ADC_half_buffer
                     end = start + self.config.samples_in_ADC_half_buffer
-                    
-                    local_data_CH1[start:end] = self.data_CH1
-                    local_data_CH2[start:end] = self.data_CH2
                     
                     packets_sent += 1
 
