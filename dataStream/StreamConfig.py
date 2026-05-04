@@ -1,5 +1,4 @@
-from dataclasses import dataclass, field
-import threading
+from dataclasses import dataclass, field, asdict
 from pathlib import Path
 import json
 import numpy as np
