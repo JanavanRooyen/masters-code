@@ -59,8 +59,8 @@ class StreamConfig:
         if self.output_type == "chirp":
             if self.sweep_time is None:
                 raise ValueError("sweep_time must be provided for chirp output")
-            if self.sweep_time < 0.00033 or self.sweep_time > 0.0622:
-                raise ValueError("Sweep time is out of bounds (0.33ms to 62.5ms)")
+            # if self.sweep_time < 0.00033 or self.sweep_time > 0.0622:
+            #     raise ValueError("Sweep time is out of bounds (0.33ms to 62.5ms)")
 
     def _compute_streaming(self):
         self.chunk_length = (125e6 / self.dec_ADC) * self.chunk_time
@@ -75,30 +75,42 @@ class StreamConfig:
     def _compute_memory(self):
         if self.output_type == "chirp":
             # ------- DAC ---------
-            N = int(self.sweep_time*125e6/self.dec_DAC) # required number of float32 samples for DAC buffer
+            # N = int(self.sweep_time*125e6/self.dec_DAC) # required number of float32 samples for DAC buffer
             
-            possible_sizes = 2**np.arange(16,24)
+            # possible_sizes = 2**np.arange(16,24)
             
-            self.samples_in_DAC_buffer = int(possible_sizes[np.argmax(possible_sizes>N)])
+            # self.samples_in_DAC_buffer = int(possible_sizes[np.argmax(possible_sizes>N)])
+            # self.bytes_in_DAC_buffer = self.samples_in_DAC_buffer*2
+            # self.sweep_time = self.samples_in_DAC_buffer/125e6
+            
+            N = 2**15 # corresponds to sweep time 262us
+            self.samples_in_DAC_buffer = N
             self.bytes_in_DAC_buffer = self.samples_in_DAC_buffer*2
             self.sweep_time = self.samples_in_DAC_buffer/125e6
 
             # ------- ADC ---------
-            mem = 268435456 # entire memory capacity (bytes)
-            # log2 of the max possible samples in ADC half buffer
-            max_samples_in_ADC_half_buffer_log2 = ((mem - 2*self.bytes_in_DAC_buffer-4*4096)//2).bit_length()-1-2
-            
-            # create array of possible sizes, meeting all criteria (power of 2, bytes>4096 and samples in half buffer multiple of samples in sweep)
-            possible_sizes = 2**np.arange(10, max_samples_in_ADC_half_buffer_log2)
-            N_sweep = self.samples_in_DAC_buffer/self.dec_ADC 
-            possible_sizes = possible_sizes[possible_sizes%N_sweep == 0]
-
-            # assign values
-            N = self.bytes_in_ADC_buffer//4
-            self.samples_in_ADC_half_buffer = int(possible_sizes[np.argmax(possible_sizes>=N)])
-            self.samples_in_ADC_buffer = 2*self.samples_in_ADC_half_buffer
+            # hardcoded for now; if DAC = 2**15 samples, results in ADC = 4096 bytes in total and 
+            # half buffer samples is a multiple of samples in chirp (for streaming)
+            self.samples_in_ADC_half_buffer = (self.samples_in_DAC_buffer//self.dec_ADC)*2
+            self.samples_in_ADC_buffer = self.samples_in_ADC_half_buffer*2
             self.bytes_in_ADC_half_buffer = self.samples_in_ADC_buffer
             self.bytes_in_ADC_buffer = 2*self.bytes_in_ADC_half_buffer
+
+            # mem = 268435456 # entire memory capacity (bytes)
+            # # log2 of the max possible samples in ADC half buffer
+            # max_samples_in_ADC_half_buffer_log2 = ((mem - 2*self.bytes_in_DAC_buffer-4*4096)//2).bit_length()-1-2
+            
+            # # create array of possible sizes, meeting all criteria (power of 2, bytes>4096 and samples in half buffer multiple of samples in sweep)
+            # possible_sizes = 2**np.arange(10, max_samples_in_ADC_half_buffer_log2)
+            # N_sweep = self.samples_in_DAC_buffer/self.dec_ADC 
+            # possible_sizes = possible_sizes[possible_sizes%N_sweep == 0]
+
+            # # assign values
+            # N = self.bytes_in_ADC_buffer//4
+            # self.samples_in_ADC_half_buffer = int(possible_sizes[np.argmax(possible_sizes>=N)])
+            # self.samples_in_ADC_buffer = 2*self.samples_in_ADC_half_buffer
+            # self.bytes_in_ADC_half_buffer = self.samples_in_ADC_buffer
+            # self.bytes_in_ADC_buffer = 2*self.bytes_in_ADC_half_buffer
         
         else:
 

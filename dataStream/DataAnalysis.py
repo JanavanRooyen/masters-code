@@ -17,11 +17,26 @@ class DataAnalysis():
         time_axis_chunk = None
         frequency_axis_chunk = None
 
-        self.max_range_interest = 50e3
-        self.N_min = int((2*self.max_range_interest/3e8)*(125e6/self.dec_ADC))
-        self.N_max = int(0.9*self.sweep_time*125e6/self.dec_ADC)
-        self.range_res = 3e8/(2*self.bandwidth) * (self.N_max)/(self.N_max - self.N_min)
+        self.chirp_rate = self.bandwidth/self.sweep_time
+        self.fs = 125e6/self.dec_ADC
+        self.total_chirp_samples = int(self.sweep_time * self.fs)
 
+        self.max_range_unamb = self.fs * 3e8/(4*self.chirp_rate)
+        self.R_sweep = 3e8*self.sweep_time/2
+
+        self.N_start = 2
+        self.N_stop = int(0.95*self.total_chirp_samples)
+        self.N_data = self.N_stop - self.N_start
+
+        self.t_start = self.N_start * (self.sweep_time/self.total_chirp_samples)
+        self.t_stop = self.N_stop * (self.sweep_time/self.total_chirp_samples)
+        self.data_time = self.t_stop - self.t_start
+
+        self.range_res_calc = 3e8/(2*self.bandwidth) * self.sweep_time/self.data_time
+        
+        self.f_beat_axis = np.fft.rfftfreq(self.N_data, d=1.0/self.fs)
+        self.range_axis = self.f_beat_axis * 3e8 / (2*self.chirp_rate)
+        self.range_res = self.range_axis[1] - self.range_axis[0]
 
     def _load_config(self):
         filename = self.filename_template + '.json'
@@ -174,27 +189,48 @@ class DataAnalysis():
         
         data = data.astype(np.float32)
 
-        N_fast = self.samples_in_DAC_buffer//self.dec_ADC
-        N_slow = np.size(data)//N_fast
+        N_slow = np.size(data)//self.total_chirp_samples
 
-        sf_mat = np.resize(data, (N_slow, N_fast))
-        sf_mat_rg = sf_mat[:, self.N_min:self.N_max] # range gate
+        sf_mat = np.resize(data, (N_slow, self.total_chirp_samples))
+        sf_mat_rg = sf_mat[:, self.N_start:self.N_stop] # range gate
         
         # Add this before the range FFT:
         # sf_mat_rg -= sf_mat_rg.mean(axis=1, keepdims=True)
         
-        sb_mat = np.fft.fft(sf_mat_rg, axis=1)
-        doppBeat_mat = np.fft.fft(sb_mat, axis=0)
-        rd = sb_mat[:, 0:np.shape(sb_mat)[1]//2] # isolate first half
+        sb_mat = np.fft.rfft(sf_mat_rg, axis=1)
+        doppBeat_mat = np.fft.fftshift(np.fft.fft(sb_mat, axis=0), axes=(0,))
     
-        return rd
+        return sb_mat, doppBeat_mat
 
     def view_rd(self, file_counter, ch=0):
-        rd = self.bin_to_rd(file_counter, ch)
-        rd_dB = 10*np.log10(abs(rd))
+
+        N_start = 1
+        N_end = 50 # maximum sample number for range gating
+
+        rd, _ = self.bin_to_rd(file_counter, ch)
+        rd_rg = rd[:, N_start:N_end] # range gate to 50km
+        rd_dB = 10*np.log10(abs(rd_rg))
         minVal = np.min(rd_dB)
         maxVal = np.max(rd_dB)
-        img_obj = plt.imshow(rd_dB, interpolation='nearest', vmin=minVal, vmax = maxVal, aspect='auto')
-        plt.colorbar()
+        
+        # doppler_freq_axis = np.fft.fftshift(np.fft.fftfreq(np.shape(rd)[0], d=self.sweep_time))
+        a = self.range_axis[N_start:N_end] # range gate range axis
+
+        fig, ax = plt.subplots(figsize=(12, 5))
+        im = ax.imshow(rd_dB, aspect='auto', vmin = minVal, vmax = maxVal)
+
+        ax.set_xticks(np.arange(len(a)))
+        ax.set_xticklabels([f"{x/1000:.1f}" for x in a], rotation=90)
+
+        # tick_positions = np.arange(0, len(doppler_freq_axis), 800)
+        # ax.set_yticks(tick_positions)
+        # ax.set_yticklabels([f"{doppler_freq_axis[i]:.1f}" for i in tick_positions])
+
+        plt.colorbar(im, ax=ax)
+        plt.tight_layout()
         plt.show()      
-        return img_obj 
+        return fig, ax 
+    
+    def plot_range(self, file_counter, ch=0, slowTime=0):
+        mat, _ = self.bin_to_rd(file_counter, ch=ch)
+        plt.plot(self.range_axis[1:50], 10*np.log10(abs(mat[slowTime, 1:50])))

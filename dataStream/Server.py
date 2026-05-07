@@ -392,11 +392,16 @@ class Server():
 
     def stop_streaming(self):
         '''
-        Stop streaming process by stopping DMA and DMG, and releasing all resources, including the socket.
+        Stop streaming process by stopping DMA and DMG
         '''
-
         self.stop_DMA()
         self.stop_DMG()
+    
+    def shutdown(self):
+        '''
+        Stop streaming, release resources and close socket
+        '''
+        self.stop_streaming()
         self.release_resources()
         self.close_socket()
     
@@ -427,12 +432,12 @@ class Server():
         
 
     # CLEAN THIS UP! (ideally deal with 1 or 2 channels more elegantly)
-    def stream_DMA(self, packets_to_send, trig_src=rp.RP_TRIG_SRC_AWG_PE):
+    def stream_DMA(self):
         '''
         Start DMA, and continously stream ADC data to client until the specified number of packets has been sent.
 
         Parameters:
-        packets_to_send (int)   limit on packets to send while streaming
+        self.config.packets_to_send (int)   limit on packets to send while streaming
         trig_src (rp obj)       rp object trigger source. Values: RP_TRIG_SRC_DISABLED, RP_TRIG_SRC_NOW, RP_TRIG_SRC_CHA_PE, RP_TRIG_SRC_CHA_NE, RP_TRIG_SRC_CHB_PE, RP_TRIG_SRC_CHB_NE, RP_TRIG_SRC_EXT_PE, RP_TRIG_SRC_EXT_NE, RP_TRIG_SRC_AWG_PE, RP_TRIG_SRC_AWG_NE
         '''
 
@@ -445,10 +450,6 @@ class Server():
         if sum(self.config.ADC_channel_status) == 2:
             interleaved_data = np.zeros(self.config.samples_in_ADC_buffer, dtype=np.int16)
 
-            self.start_DMA(trig_src)
-
-            self.wait_for_trigger()
-
             # same for both channels
             start_pos = rp.rp_AcqAxiGetWritePointerAtTrig(rp.RP_CH_1)[1]
             half_boundary = (start_pos + self.config.samples_in_ADC_half_buffer) % self.config.samples_in_ADC_buffer
@@ -457,7 +458,7 @@ class Server():
             current_half = 0
             prev_half = 0
 
-            while packets_sent < packets_to_send:
+            while packets_sent < self.config.packets_to_send:
                 current_pos = rp.rp_AcqAxiGetWritePointer(rp.RP_CH_1)[1]
 
                 offset = (current_pos-start_pos) % self.config.samples_in_ADC_buffer
@@ -473,9 +474,7 @@ class Server():
                     interleaved_data[1::2] = self.data_CH2
                     # send data from both channels
                     self.conn.sendall(interleaved_data.tobytes())
-                    
-                    start = packets_sent*self.config.samples_in_ADC_half_buffer
-                    end = start + self.config.samples_in_ADC_half_buffer
+                
                     
                     packets_sent += 1
 
@@ -484,10 +483,6 @@ class Server():
         else:
             channels = [rp.RP_CH_1, rp.RP_CH_2]
             channel = channels[self.config.ADC_channel_status.index(1)]
-            
-            self.start_DMA(trig_src)
-
-            self.wait_for_trigger()
 
             # same for both channels
             start_pos = rp.rp_AcqAxiGetWritePointerAtTrig(channel)[1]
@@ -497,7 +492,7 @@ class Server():
             current_half = 0
             prev_half = 0
 
-            while packets_sent < packets_to_send:
+            while packets_sent < self.config.packets_to_send:
                 current_pos = rp.rp_AcqAxiGetWritePointer(channel)[1]
 
                 offset = (current_pos-start_pos) % self.config.samples_in_ADC_buffer
@@ -516,78 +511,3 @@ class Server():
                     prev_half = current_half
 
         print("Streaming completed")
-
-    
-    def stream_ADC_to_local_file(self, half_buffers_to_read, trig_src, output_file):
-        packets_sent = 0
-
-        if sum(self.config.ADC_channel_status) == 2:
-            interleaved_data = np.zeros(self.config.samples_in_ADC_buffer, dtype=np.int16)
-
-            self.start_DMA(trig_src)
-
-            self.wait_for_trigger()
-
-            # same for both channels
-            start_pos = rp.rp_AcqAxiGetWritePointerAtTrig(rp.RP_CH_1)[1]
-            half_boundary = (start_pos + self.config.samples_in_ADC_half_buffer) % self.config.samples_in_ADC_buffer
-            pStart = [start_pos, half_boundary]
-
-            current_half = 0
-            prev_half = 0
-
-            while packets_sent < half_buffers_to_read:
-                current_pos = rp.rp_AcqAxiGetWritePointer(rp.RP_CH_1)[1]
-
-                offset = (current_pos-start_pos) % self.config.samples_in_ADC_buffer
-
-                current_half = offset > self.config.samples_in_ADC_half_buffer
-
-                if prev_half != current_half:
-
-                    self.data_CH1 = self.read_half_buffer(rp.RP_CH_1, pStart[prev_half])
-                    self.data_CH2 = self.read_half_buffer(rp.RP_CH_2, pStart[prev_half])
-                        
-                    interleaved_data[0::2] = self.data_CH1
-                    interleaved_data[1::2] = self.data_CH2
-                    # send data from both channels
-                    with open(output_file, "wb") as f:
-                        f.write(interleaved_data)
-
-                    packets_sent += 1
-
-                    prev_half = current_half
-
-        else:
-            channels = [rp.RP_CH_1, rp.RP_CH_2]
-            channel = channels[self.config.ADC_channel_status.index(1)]
-            
-            self.start_DMA(trig_src)
-
-            self.wait_for_trigger()
-
-            # same for both channels
-            start_pos = rp.rp_AcqAxiGetWritePointerAtTrig(channel)[1]
-            half_boundary = (start_pos + self.config.samples_in_ADC_half_buffer) % self.config.samples_in_ADC_buffer
-            pStart = [start_pos, half_boundary]
-
-            current_half = 0
-            prev_half = 0
-
-            while packets_sent < half_buffers_to_read:
-                current_pos = rp.rp_AcqAxiGetWritePointer(channel)[1]
-
-                offset = (current_pos-start_pos) % self.config.samples_in_ADC_buffer
-
-                current_half = offset > self.config.samples_in_ADC_half_buffer
-
-                if prev_half != current_half:
-
-                    self.data_CH1 = self.read_half_buffer(channel, pStart[prev_half])
-                        
-                    with open(output_file, "wb") as f:
-                        f.write(self.data_CH1)
-
-                    packets_sent += 1
-
-                    prev_half = current_half
