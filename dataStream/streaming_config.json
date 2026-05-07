@@ -7,11 +7,11 @@
     },
     "DAC": {
         "dac_decimation": 1,
-        "channel_state_1": 0,
-        "channel_state_2": 0,
+        "channel_state_1": 1,
+        "channel_state_2": 1,
         "output_type": "chirp",
         "centre_frequency": 16150000,
-        "output_amplitude": 0.9
+        "output_amplitude": 0.95
     },
     "chirp": {
         "bandwidth": 100000,
@@ -25,9 +25,9 @@
         "ADC_buffer_size_bytes": 8192
     },
     "file_manager": {
-        "chunk_time_seconds": 5
+        "chunk_time_seconds": 60
     },
     "streaming": {
-        "streaming_time_seconds": 5
+        "streaming_time_seconds": 60
     }
 }

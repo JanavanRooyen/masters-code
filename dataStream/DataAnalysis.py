@@ -202,29 +202,29 @@ class DataAnalysis():
     
         return sb_mat, doppBeat_mat
 
-    def view_rd(self, file_counter, ch=0):
+    def view_rd(self, file_counter, ch=0, N_start = 1):
+        N_end = len(self.range_axis) # maximum sample number for range gating
+        epsilon = 1e-10
 
-        N_start = 1
-        N_end = 50 # maximum sample number for range gating
-
-        rd, _ = self.bin_to_rd(file_counter, ch)
+        _, rd = self.bin_to_rd(file_counter, ch)
         rd_rg = rd[:, N_start:N_end] # range gate to 50km
-        rd_dB = 10*np.log10(abs(rd_rg))
+        rd_dB = 10*np.log10(abs(rd_rg)+epsilon)
         minVal = np.min(rd_dB)
         maxVal = np.max(rd_dB)
         
-        # doppler_freq_axis = np.fft.fftshift(np.fft.fftfreq(np.shape(rd)[0], d=self.sweep_time))
+        doppler_freq_axis = np.fft.fftshift(np.fft.fftfreq(np.shape(rd)[0], d=self.sweep_time))
         a = self.range_axis[N_start:N_end] # range gate range axis
 
         fig, ax = plt.subplots(figsize=(12, 5))
         im = ax.imshow(rd_dB, aspect='auto', vmin = minVal, vmax = maxVal)
 
-        ax.set_xticks(np.arange(len(a)))
-        ax.set_xticklabels([f"{x/1000:.1f}" for x in a], rotation=90)
+        x_tick_positions = np.arange(0, len(a), 10)
+        ax.set_xticks(x_tick_positions)
+        ax.set_xticklabels([f"{a[x]/1000:.1f}" for x in x_tick_positions], rotation=45)
 
-        # tick_positions = np.arange(0, len(doppler_freq_axis), 800)
-        # ax.set_yticks(tick_positions)
-        # ax.set_yticklabels([f"{doppler_freq_axis[i]:.1f}" for i in tick_positions])
+        tick_positions = np.arange(0, len(doppler_freq_axis), 800)
+        ax.set_yticks(tick_positions)
+        ax.set_yticklabels([f"{doppler_freq_axis[i]:.1f}" for i in tick_positions])
 
         plt.colorbar(im, ax=ax)
         plt.tight_layout()
