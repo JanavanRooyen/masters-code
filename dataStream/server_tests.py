@@ -56,3 +56,8 @@ def test_transmit(serv: Server):
     serv.release_resources()
     if serv.conn is not None:
         serv.close_connection()
+
+def test_transmit_singleChirp(serv: Server):
+    '''
+    Transmit a single chirp from the DAC only
+    '''
