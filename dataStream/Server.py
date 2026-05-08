@@ -29,8 +29,8 @@ class Server():
         rp.rp_Init()
         self.reserve_memory()
         self.set_dec_factors()
-        self.enable_DMG()
-        self.enable_DMA()
+        # self.enable_DMG()
+        # self.enable_DMA()
         self.set_trigger_level()
         self.config_DAC_output()
 
@@ -363,7 +363,7 @@ class Server():
         Returns:    None
         '''
 
-        print(">>> Stopping streaming. Releasing resources... \n")
+        print(">>> Releasing resources... \n")
         rp.rp_AcqAxiEnable(rp.RP_CH_1, False)
         rp.rp_AcqAxiEnable(rp.RP_CH_2, False)
         rp.rp_GenAxiSetEnable(rp.RP_CH_1, False)

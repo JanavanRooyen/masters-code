@@ -41,7 +41,7 @@ class StreamingManager():
         print("Closing socket server...")
         subprocess.run(['ssh', f"root@{self.config.hostIP}", "pkill -SIGTERM -f 'stream_server.py'"])
 
-    def start_stream(self):
+    def start_stream(self, test=''):
         '''
         Create a client for streaming and receive data.
         
@@ -51,4 +51,16 @@ class StreamingManager():
 
         cli = Client(self.config)
         client_socket = self.connect_socket_client()
+
+        # send test selection before process begins
+        client_socket.sendall(f"{test}\n".encode())
+
         cli.client(client_socket)
+
+    def start_transmit(self, test='transmit'):
+        '''
+        Prompt server to start transmitting, without creating a client.
+        '''
+        client_socket = self.connect_socket_client()
+        # send test selection before process begins
+        client_socket.sendall(f"{test}\n".encode())

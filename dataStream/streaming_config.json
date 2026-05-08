@@ -25,9 +25,9 @@
         "ADC_buffer_size_bytes": 8192
     },
     "file_manager": {
-        "chunk_time_seconds": 60
+        "chunk_time_seconds": 5
     },
     "streaming": {
-        "streaming_time_seconds": 60
+        "streaming_time_seconds": 5
     }
 }
