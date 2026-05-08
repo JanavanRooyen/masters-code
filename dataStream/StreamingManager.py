@@ -1,6 +1,4 @@
 import subprocess
-import threading
-import time
 from pathlib import Path
 import socket
 from StreamConfig import *
@@ -22,24 +20,10 @@ class StreamingManager():
 
         self.dir = Path(__file__).parent
 
-        # self.remote_programs = {
-        #     'stream':   'stream_server.py',
-        #     'loop-back':    'loopBack_server.py'
-        # }
-
-        # print("Select a remote program:")
-        # while True:
-        #     for x in list(self.remote_programs.keys()):
-        #         print(x)
-        #     program = input("> ")
-        #     if program in self.remote_programs.keys():
-        #         self.program = self.remote_programs[program]
-        #         break
-        #     print("Not available. Please select one of the following programs:")
 
     def create_socket_server(self):
         print("Creating socket server...")
-        subprocess.run(["ssh","-f", "root@10.42.0.42", "PYTHONPATH=/opt/redpitaya/lib/python/ nohup python3 /root/stream_server.py > server.log 2>&1 &"])
+        subprocess.run(["ssh","-f", f"root@{self.config.hostIP}", "PYTHONPATH=/opt/redpitaya/lib/python/ nohup python3 /root/stream_server.py > server.log 2>&1 &"])
 
     def connect_socket_client(self):
         # connect to socket
@@ -55,7 +39,7 @@ class StreamingManager():
 
     def close_socket_server(self):
         print("Closing socket server...")
-        subprocess.run(['ssh', 'root@10.42.0.42', "pkill -SIGTERM -f 'stream_server.py'"])
+        subprocess.run(['ssh', f"root@{self.config.hostIP}", "pkill -SIGTERM -f 'stream_server.py'"])
 
     def start_stream(self):
         '''
