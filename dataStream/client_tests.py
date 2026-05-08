@@ -37,7 +37,7 @@ def stream(sman: StreamingManager, server_test: str):
     '''
     socket_open = True
     while socket_open:
-        sman.start_stream(test=server_test)
+        sman.start_stream(server_test=server_test)
 
         c = (input("Connect another client? [Y/n]\n")).lower()
         while c not in ['y', 'n']:
@@ -50,7 +50,7 @@ def transmit(sman: StreamingManager, server_test: str):
     Start DAC transmission only.
     '''
 
-    sman.start_transmit()
+    sman.start_transmit(server_test=server_test)
     print("DAC transmitting")
     comm = input('[Enter] to stop DAC transmission\n')
 

@@ -1,7 +1,5 @@
 StreamConfig.py
 Server.py
 streaming_config.json
-loopBack_server.py
-stream_server.py
-transmit_test.py
+server_main.py
 server_tests.py

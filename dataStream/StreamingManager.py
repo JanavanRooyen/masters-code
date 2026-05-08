@@ -3,6 +3,7 @@ from pathlib import Path
 import socket
 from StreamConfig import *
 from Client import *
+import threading
 
 class StreamingManager():
 
@@ -20,10 +21,21 @@ class StreamingManager():
 
         self.dir = Path(__file__).parent
 
-
-    def create_socket_server(self):
+    def create_socket_server(self, verbose = False):
         print("Creating socket server...")
-        subprocess.run(["ssh","-f", f"root@{self.config.hostIP}", "PYTHONPATH=/opt/redpitaya/lib/python/ nohup python3 /root/stream_server.py > server.log 2>&1 &"])
+        if verbose:
+            proc = subprocess.Popen(
+                ["ssh", f"root@{self.config.hostIP}",
+                "PYTHONPATH=/opt/redpitaya/lib/python/ python3 -u /root/server_main.py"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT
+            )
+            def _print_output(p):
+                for line in p.stdout:
+                    print(f"[RP] {line.decode().rstrip()}")
+            threading.Thread(target=_print_output, args=(proc,), daemon=True).start()
+        else:
+            subprocess.run(["ssh","-f", f"root@{self.config.hostIP}", "PYTHONPATH=/opt/redpitaya/lib/python/ nohup python3 /root/server_main.py > server.log 2>&1 &"])
 
     def connect_socket_client(self):
         # connect to socket
@@ -39,9 +51,9 @@ class StreamingManager():
 
     def close_socket_server(self):
         print("Closing socket server...")
-        subprocess.run(['ssh', f"root@{self.config.hostIP}", "pkill -SIGTERM -f 'stream_server.py'"])
+        subprocess.run(['ssh', f"root@{self.config.hostIP}", "pkill -SIGTERM -f 'server_main.py'"])
 
-    def start_stream(self, test=''):
+    def start_stream(self, server_test='stream'):
         '''
         Create a client for streaming and receive data.
         
@@ -51,16 +63,13 @@ class StreamingManager():
 
         cli = Client(self.config)
         client_socket = self.connect_socket_client()
-
-        # send test selection before process begins
-        client_socket.sendall(f"{test}\n".encode())
-
+        client_socket.sendall(f"{server_test}\n".encode())
         cli.client(client_socket)
 
-    def start_transmit(self, test='transmit'):
+    def start_transmit(self, server_test='transmit'):
         '''
         Prompt server to start transmitting, without creating a client.
         '''
         client_socket = self.connect_socket_client()
         # send test selection before process begins
-        client_socket.sendall(f"{test}\n".encode())
+        client_socket.sendall(f"{server_test}\n".encode())
