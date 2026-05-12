@@ -222,11 +222,14 @@ class DataAnalysis():
         ax.set_xticks(x_tick_positions)
         ax.set_xticklabels([f"{a[x]/1000:.1f}" for x in x_tick_positions], rotation=45)
 
-        tick_positions = np.arange(0, len(doppler_freq_axis), 800)
+        tick_positions = np.arange(0, len(doppler_freq_axis), 1000)
         ax.set_yticks(tick_positions)
         ax.set_yticklabels([f"{doppler_freq_axis[i]:.1f}" for i in tick_positions])
 
-        plt.colorbar(im, ax=ax)
+        ax.set_xlabel("Range (km)")
+        ax.set_ylabel("Doppler Shift (Hz)")
+
+        cbar = plt.colorbar(im, ax=ax, label='dB', orientation = 'vertical')
         plt.tight_layout()
         plt.show()      
         return fig, ax 

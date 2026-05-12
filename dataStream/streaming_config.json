@@ -10,13 +10,16 @@
         "channel_state_1": 1,
         "channel_state_2": 0,
         "output_type": "chirp",
-        "centre_frequency": 16150000,
+        "centre_frequency": 100000,
         "output_amplitude": 0.95
     },
     "chirp": {
         "bandwidth": 100000,
-        "sweep_time": 0.062
+        "sweep_time": 0.000062,
+        "derive_sweep_time": 0,
+        "blind_range": 5000
     },
+        
     "socket": {
         "IP": "10.42.0.42",
         "port": 65433

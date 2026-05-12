@@ -35,7 +35,9 @@ class StreamConfig:
 
     # Chirp
     bandwidth: float=0
+    derive_sweep_time: bool = None
     sweep_time: float = None
+    blind_range: float = None
 
     # Derived values
     chunk_length: float = field(init=False)
@@ -51,6 +53,7 @@ class StreamConfig:
         self._validate()
         self._compute_memory()
         self._compute_streaming()
+        self._print_derived_values()
 
     def _validate(self):
         if self.output_amplitude > 1:
@@ -75,42 +78,41 @@ class StreamConfig:
     def _compute_memory(self):
         if self.output_type == "chirp":
             # ------- DAC ---------
-            # N = int(self.sweep_time*125e6/self.dec_DAC) # required number of float32 samples for DAC buffer
-            
-            # possible_sizes = 2**np.arange(16,24)
-            
-            # self.samples_in_DAC_buffer = int(possible_sizes[np.argmax(possible_sizes>N)])
-            # self.bytes_in_DAC_buffer = self.samples_in_DAC_buffer*2
-            # self.sweep_time = self.samples_in_DAC_buffer/125e6
-            
-            N = 2**15 # corresponds to sweep time 262us
-            self.samples_in_DAC_buffer = N
+            possible_sizes = 2**np.arange(11, 18)
+            approx_blind_freq = 127.256e3 # approximation for frequency at which blind range ends
+            range_res = 3e8/(2*self.bandwidth)
+
+            if self.derive_sweep_time:
+                required_size = (125e6/self.dec_DAC)/(approx_blind_freq*range_res/self.blind_range)
+            else:
+                required_size = self.sweep_time*125e6/self.dec_DAC
+                
+            if required_size > possible_sizes[-1]:
+                self.samples_in_DAC_buffer = possible_sizes[-1]
+            else:
+                self.samples_in_DAC_buffer = possible_sizes[np.argmax(possible_sizes>required_size)]
+
             self.bytes_in_DAC_buffer = self.samples_in_DAC_buffer*2
-            self.sweep_time = self.samples_in_DAC_buffer/125e6
+            
+            self.sweep_time = self.samples_in_DAC_buffer*self.dec_DAC/125e6
+            self.blind_range = approx_blind_freq*range_res*self.samples_in_DAC_buffer*self.dec_DAC/125e6
 
             # ------- ADC ---------
-            # hardcoded for now; if DAC = 2**15 samples, results in ADC = 4096 bytes in total and 
-            # half buffer samples is a multiple of samples in chirp (for streaming)
-            self.samples_in_ADC_half_buffer = (self.samples_in_DAC_buffer//self.dec_ADC)*2
-            self.samples_in_ADC_buffer = self.samples_in_ADC_half_buffer*2
-            self.bytes_in_ADC_half_buffer = self.samples_in_ADC_buffer
-            self.bytes_in_ADC_buffer = 2*self.bytes_in_ADC_half_buffer
+            mem = 268435456 # entire memory capacity (bytes)
+            # log2 of the max possible samples in ADC half buffer
+            max_samples_in_ADC_half_buffer_log2 = int((mem - 2*self.bytes_in_DAC_buffer-4*4096)//2).bit_length()-1-2
 
-            # mem = 268435456 # entire memory capacity (bytes)
-            # # log2 of the max possible samples in ADC half buffer
-            # max_samples_in_ADC_half_buffer_log2 = ((mem - 2*self.bytes_in_DAC_buffer-4*4096)//2).bit_length()-1-2
-            
-            # # create array of possible sizes, meeting all criteria (power of 2, bytes>4096 and samples in half buffer multiple of samples in sweep)
-            # possible_sizes = 2**np.arange(10, max_samples_in_ADC_half_buffer_log2)
-            # N_sweep = self.samples_in_DAC_buffer/self.dec_ADC 
-            # possible_sizes = possible_sizes[possible_sizes%N_sweep == 0]
+            # create array of possible sizes, meeting all criteria (power of 2, bytes>4096 and samples in half buffer multiple of samples in sweep)
+            possible_sizes = 2**np.arange(10, max_samples_in_ADC_half_buffer_log2)
+            N_sweep = self.samples_in_DAC_buffer/self.dec_ADC 
+            possible_sizes = possible_sizes[possible_sizes%N_sweep == 0]
 
             # # assign values
-            # N = self.bytes_in_ADC_buffer//4
-            # self.samples_in_ADC_half_buffer = int(possible_sizes[np.argmax(possible_sizes>=N)])
-            # self.samples_in_ADC_buffer = 2*self.samples_in_ADC_half_buffer
-            # self.bytes_in_ADC_half_buffer = self.samples_in_ADC_buffer
-            # self.bytes_in_ADC_buffer = 2*self.bytes_in_ADC_half_buffer
+            N = self.bytes_in_ADC_buffer//4
+            self.samples_in_ADC_half_buffer = int(possible_sizes[np.argmax(possible_sizes>=N)])
+            self.samples_in_ADC_buffer = 2*self.samples_in_ADC_half_buffer
+            self.bytes_in_ADC_half_buffer = self.samples_in_ADC_buffer
+            self.bytes_in_ADC_buffer = 2*self.bytes_in_ADC_half_buffer
         
         else:
 
@@ -134,6 +136,18 @@ class StreamConfig:
             self.samples_in_DAC_buffer = self.samples_in_ADC_buffer
             self.bytes_in_DAC_buffer = self.samples_in_DAC_buffer*2
 
+    def _print_derived_values(self):
+        print("════════════════════════════════════════════════════════════")
+        print("Derived Values")
+        print("────────────────────────────────────────────────────────────")
+        print("---Memory---")
+        print(f"Samples in DAC buffer: {self.samples_in_DAC_buffer}")
+        print(f"Samples in ADC buffer: {self.samples_in_ADC_buffer}")
+        print("\n---Chirp---")
+        print(f"Sweep time: {self.sweep_time*100000:.2f}\u03BCs")
+        print(f"Blind range approximation: {self.blind_range/1000:.2f}km")
+        print("════════════════════════════════════════════════════════════")
+
     @classmethod
     def from_json(cls, path: Path = None):
         if path is None:
@@ -156,7 +170,9 @@ class StreamConfig:
             output_type=v["DAC"]["output_type"],
             # Chirp
             bandwidth=chirp.get("bandwidth", 0),
+            derive_sweep_time = bool(chirp.get("derive_sweep_time")),
             sweep_time=chirp.get("sweep_time"),
+            blind_range = chirp.get("blind_range"),
             # Streaming
             streaming_time=v["streaming"]["streaming_time_seconds"],
             chunk_time=v["file_manager"]["chunk_time_seconds"],
@@ -167,4 +183,3 @@ class StreamConfig:
             bytes_in_ADC_buffer=v["memory"]["ADC_buffer_size_bytes"]
         )
     
-wait = True
