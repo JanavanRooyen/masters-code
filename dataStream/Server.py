@@ -263,7 +263,7 @@ class Server():
 
         Parameters: None
         Returns:
-        chirp (np arr)  chirp array
+        chirp (Numpy)  chirp array
         '''
 
         fstart = self.config.centre_frequency-self.config.bandwidth/2
