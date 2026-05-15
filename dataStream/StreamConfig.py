@@ -78,21 +78,21 @@ class StreamConfig:
     def _compute_memory(self):
         if self.output_type == "chirp":
             # ------- DAC ---------
-            possible_sizes = 2**np.arange(11, 18)
+            possible_sizes = 2**np.arange(10, 17)
             approx_blind_freq = 127.256e3 # approximation for frequency at which blind range ends
             range_res = 3e8/(2*self.bandwidth)
 
             if self.derive_sweep_time:
-                required_size = (125e6/self.dec_DAC)/(approx_blind_freq*range_res/self.blind_range)
+                required_size = int((125e6/self.dec_DAC)/(approx_blind_freq*range_res/self.blind_range))
             else:
-                required_size = self.sweep_time*125e6/self.dec_DAC
+                required_size = int(self.sweep_time*125e6/self.dec_DAC)
                 
             if required_size > possible_sizes[-1]:
-                self.samples_in_DAC_buffer = possible_sizes[-1]
+                self.samples_in_DAC_buffer = int(possible_sizes[-1])
             else:
-                self.samples_in_DAC_buffer = possible_sizes[np.argmax(possible_sizes>required_size)]
+                self.samples_in_DAC_buffer = int(possible_sizes[np.argmax(possible_sizes>required_size)])
 
-            self.bytes_in_DAC_buffer = self.samples_in_DAC_buffer*2
+            self.bytes_in_DAC_buffer = int(self.samples_in_DAC_buffer*2)
             
             self.sweep_time = self.samples_in_DAC_buffer*self.dec_DAC/125e6
             self.blind_range = approx_blind_freq*range_res*self.samples_in_DAC_buffer*self.dec_DAC/125e6
@@ -144,7 +144,7 @@ class StreamConfig:
         print(f"Samples in DAC buffer: {self.samples_in_DAC_buffer}")
         print(f"Samples in ADC buffer: {self.samples_in_ADC_buffer}")
         print("\n---Chirp---")
-        print(f"Sweep time: {self.sweep_time*100000:.2f}\u03BCs")
+        print(f"Sweep time: {self.sweep_time*10**6:.2f}\u03BCs")
         print(f"Blind range approximation: {self.blind_range/1000:.2f}km")
         print("════════════════════════════════════════════════════════════")
 
