@@ -78,7 +78,7 @@ class StreamConfig:
     def _compute_memory(self):
         if self.output_type == "chirp":
             # ------- DAC ---------
-            possible_sizes = 2**np.arange(10, 17)
+            possible_sizes = 2**np.arange(10, 17) #TODO isn't 2**10 samples (i.e. 2**11 bytes) too small? Needs to be larger than 4096?
             approx_blind_freq = 127.256e3 # approximation for frequency at which blind range ends
             range_res = 3e8/(2*self.bandwidth)
 
