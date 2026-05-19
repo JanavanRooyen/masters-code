@@ -86,7 +86,7 @@ class DataAnalysis():
                 pointer += len(data2)
         
 
-        with h5py.File(self.hdf5_output_file, 'w') as f:
+        with h5py.File(self.hdf5_filename, 'w') as f:
             raw_data = f.create_group("raw_data")
             # create a group for each red pitaya
             rp1 = raw_data.create_group("rp1")
