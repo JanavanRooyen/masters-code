@@ -26,22 +26,23 @@ def main():
 ########################
 
 # Update remote files
-# subprocess.run(['/home/jana/masters/codebase/dataStream/send_files.sh'])
+subprocess.run(['/home/jana/masters/codebase/dataStream/send_files.sh'])
 
 # ----- Instantiation -----
 config = StreamConfig.from_json()
 sman = StreamingManager(config)
 
 # ----- Variables -----
-client_test = 'stream_with_ais'
-server_test = 'transmit'
+client_test = 'quick_look_processor'
+server_test = 'stream'
 redpitaya_print = False
 
 CLIENT_TESTS = {
     'stream':   stream,
     'view':     stream_and_view,
     'transmit': transmit,
-    'stream_with_ais': stream_with_ais
+    'stream_with_ais': stream_with_ais,
+    'quick_look_processor' : quick_look_processor
 }
 
 SERVER_TESTS = [
@@ -52,9 +53,9 @@ SERVER_TESTS = [
 
 # ----- Run Main -----
 try:
-    # sman.create_socket_server(verbose=redpitaya_print)
+    sman.create_socket_server(verbose=redpitaya_print)
     main()
-    # sman.close_socket_server()
+    sman.close_socket_server()
     pass
 except KeyboardInterrupt:
     sman.close_socket_server()

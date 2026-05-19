@@ -38,6 +38,7 @@ class DataAnalysis():
         self.range_axis = self.f_beat_axis * 3e8 / (2*self.chirp_rate)
         self.range_res = self.range_axis[1] - self.range_axis[0]
 
+
     def _load_config(self):
         filename = self.filename_template + '.json'
         with open(filename) as f:
@@ -176,7 +177,6 @@ class DataAnalysis():
     ###############################
     # Range Doppler Maps
     ###############################
-    def bin_to_rd_movie(self, ch=0):
         pass
 
     def bin_to_rd(self, file_counter, ch=0):
@@ -202,7 +202,7 @@ class DataAnalysis():
     
         return sb_mat, doppBeat_mat
 
-    def view_rd(self, file_counter, ch=0, N_start = 1):
+    def view_rd(self, file_counter, im, fig=None, ax=None, ch=0, N_start = 1):
         N_end = len(self.range_axis) # maximum sample number for range gating
         epsilon = 1e-10
 
@@ -215,25 +215,55 @@ class DataAnalysis():
         doppler_freq_axis = np.fft.fftshift(np.fft.fftfreq(np.shape(rd)[0], d=self.sweep_time))
         a = self.range_axis[N_start:N_end] # range gate range axis
 
-        fig, ax = plt.subplots(figsize=(12, 5))
-        im = ax.imshow(rd_dB, aspect='auto', vmin = minVal, vmax = maxVal)
+        if fig is None and ax is None:
+            fig, ax = plt.subplots(figsize=(12, 5))
 
-        x_tick_positions = np.arange(0, len(a), 10)
-        ax.set_xticks(x_tick_positions)
-        ax.set_xticklabels([f"{a[x]/1000:.1f}" for x in x_tick_positions], rotation=45)
+        if im is None:
+            im = ax.imshow(rd_dB, aspect='auto', vmin = minVal, vmax = maxVal)
 
-        tick_positions = np.arange(0, len(doppler_freq_axis), 1000)
-        ax.set_yticks(tick_positions)
-        ax.set_yticklabels([f"{doppler_freq_axis[i]:.1f}" for i in tick_positions])
+            x_tick_positions = np.arange(0, len(a), 10)
+            ax.set_xticks(x_tick_positions)
+            ax.set_xticklabels([f"{a[x]/1000:.1f}" for x in x_tick_positions], rotation=45)
 
-        ax.set_xlabel("Range (km)")
-        ax.set_ylabel("Doppler Shift (Hz)")
+            tick_positions = np.arange(0, len(doppler_freq_axis), 1000)
+            ax.set_yticks(tick_positions)
+            ax.set_yticklabels([f"{doppler_freq_axis[i]:.1f}" for i in tick_positions])
 
-        cbar = plt.colorbar(im, ax=ax, label='dB', orientation = 'vertical')
-        plt.tight_layout()
-        plt.show()      
-        return fig, ax 
+            ax.set_xlabel("Range (km)")
+            ax.set_ylabel("Doppler Shift (Hz)")
+
+            cbar = plt.colorbar(im, ax=ax, label='dB', orientation = 'vertical')
+            plt.tight_layout()
+        else:
+            # Subsequent calls: just update the data and color limits
+            im.set_data(rd_dB)
+            im.set_clim(vmin=minVal, vmax=maxVal)
+        
+        fig.canvas.draw()
+        fig.canvas.flush_events()
+    
+        return im
     
     def plot_range(self, file_counter, ch=0, slowTime=0):
         mat, _ = self.bin_to_rd(file_counter, ch=ch)
         plt.plot(self.range_axis[1:50], 10*np.log10(abs(mat[slowTime, 1:50])))
+
+    ###############################
+    # Quick Look Processor
+    ###############################
+
+    def view_rd_existing_ax(self, ax, file_counter, ch=0, N_start=1):
+        N_end = len(self.range_axis) # maximum sample number for range gating
+        epsilon = 1e-10
+    
+        _, rd = self.bin_to_rd(file_counter, ch)
+        rd_rg = rd[:, N_start:N_end] # range gate to 50km
+        rd_dB = 10*np.log10(abs(rd_rg)+epsilon)
+        minVal = np.min(rd_dB)
+        maxVal = np.max(rd_dB)
+
+        im = ax.imshow(rd_dB, aspect='auto', vmin = minVal, vmax = maxVal)
+        cbar = plt.colorbar(im, ax=ax, label='dB', orientation = 'vertical')
+        plt.tight_layout()
+        plt.show()
+

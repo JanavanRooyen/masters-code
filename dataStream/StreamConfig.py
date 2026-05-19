@@ -33,6 +33,12 @@ class StreamConfig:
     # Memory
     bytes_in_ADC_buffer: int
 
+    # AIS
+    aisIP: str
+    ais_dbname: str
+    ais_user: str
+    ais_pwrd: str
+
     # Chirp
     bandwidth: float=0
     derive_sweep_time: bool = None
@@ -180,6 +186,11 @@ class StreamConfig:
             hostIP=v["socket"]["IP"],
             port = v["socket"]["port"],
             # Memory
-            bytes_in_ADC_buffer=v["memory"]["ADC_buffer_size_bytes"]
+            bytes_in_ADC_buffer=v["memory"]["ADC_buffer_size_bytes"],
+            #AIS
+            aisIP = v["ais"]["IP"],
+            ais_dbname = v["ais"]["dbname"],
+            ais_user = v["ais"]["user"],
+            ais_pwrd = v["ais"]["password"]
         )
     

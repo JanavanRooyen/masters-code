@@ -76,3 +76,17 @@ def transmit(sman: StreamingManager, server_test: str):
     sman.start_transmit(server_test=server_test)
     print("DAC transmitting")
     comm = input('[Enter] to stop DAC transmission\n')
+
+def quick_look_processor(sman: StreamingManager, server_test: str):
+    '''
+    Test the StreamingManager Quick Look Processor function, allowing for consecutive sessions.
+    '''
+    socket_open = True
+    while socket_open:
+        sman.quick_look_processor(server_test=server_test)
+
+        c = (input("Connect another client? [Y/n]\n")).lower()
+        while c not in ['y', 'n']:
+            c = (input("Input not understood.\nConnect another client? [Y/n]\n")).lower()
+        if c == "n":
+            socket_open = False
