@@ -22,10 +22,10 @@ class Client():
         # output file
         self.dir = Path(__file__).parent
         start_time = datetime.now()
-        d = start_time.date().strftime("%Y-%m-%d")
-        t = start_time.time().strftime("%H%M%S")
-        self.output_dir = str((self.dir / 'data' /f"{d}_{t}").resolve())
-        self.output_file_template = str((self.dir / 'data' /f"{d}_{t}"/f"{d}_{t}").resolve())
+        self.date = start_time.date().strftime("%Y-%m-%d")
+        self.time = start_time.time().strftime("%H%M%S")
+        self.output_dir = str((self.dir / 'data' /f"{self.date}_{self.time}").resolve())
+        self.output_file_template = str((self.dir / 'data' /f"{self.date}_{self.time}"/f"{self.date}_{self.time}").resolve())
         
         Path(self.output_dir).mkdir(parents=True, exist_ok=True)
         

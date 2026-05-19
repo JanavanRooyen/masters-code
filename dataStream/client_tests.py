@@ -7,6 +7,29 @@ from StreamingManager import *
 from StreamConfig import *
 from utils import *
 from DataAnalysis import *
+import ais
+
+def stream_with_qlp(sman: StreamingManager, server_test: str):
+    '''
+    Run stream in one thread, and QLP in second thread.
+    '''
+
+    pass
+
+def stream_with_ais(sman: StreamingManager, server_test: str):
+    '''
+    Instantiate streaming sessions continuously, and save HDF5, including AIS data, at the end of each session.
+    '''
+
+    socket_open = True
+    while socket_open:
+        sman.start_stream(server_test=server_test, hdf5=True, aisData=True)
+
+        c = (input("Connect another client? [Y/n]\n")).lower()
+        while c not in ['y', 'n']:
+            c = (input("Input not understood.\nConnect another client? [Y/n]\n")).lower()
+        if c == "n":
+            socket_open = False
 
 def stream_and_view(sman: StreamingManager, server_test: str):
     '''
@@ -53,5 +76,3 @@ def transmit(sman: StreamingManager, server_test: str):
     sman.start_transmit(server_test=server_test)
     print("DAC transmitting")
     comm = input('[Enter] to stop DAC transmission\n')
-
-

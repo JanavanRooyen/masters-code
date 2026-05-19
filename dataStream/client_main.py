@@ -33,14 +33,15 @@ config = StreamConfig.from_json()
 sman = StreamingManager(config)
 
 # ----- Variables -----
-client_test = 'transmit'
+client_test = 'stream_with_ais'
 server_test = 'transmit'
 redpitaya_print = False
 
 CLIENT_TESTS = {
     'stream':   stream,
     'view':     stream_and_view,
-    'transmit': transmit
+    'transmit': transmit,
+    'stream_with_ais': stream_with_ais
 }
 
 SERVER_TESTS = [
@@ -51,9 +52,9 @@ SERVER_TESTS = [
 
 # ----- Run Main -----
 try:
-    sman.create_socket_server(verbose=redpitaya_print)
+    # sman.create_socket_server(verbose=redpitaya_print)
     main()
-    sman.close_socket_server()
+    # sman.close_socket_server()
     pass
 except KeyboardInterrupt:
     sman.close_socket_server()
