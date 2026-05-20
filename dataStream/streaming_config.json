@@ -15,7 +15,7 @@
     },
     "chirp": {
         "bandwidth": 100000,
-        "sweep_time": 0.00052,
+        "sweep_time": 0.000008,
         "derive_sweep_time": 0,
         "blind_range": 5000
     },
@@ -24,13 +24,13 @@
         "port": 65433
     },
     "memory": {
-        "ADC_buffer_size_bytes": 8192
+        "ADC_buffer_size_bytes": 128
     },
     "file_manager": {
-        "chunk_time_seconds": 5
+        "chunk_time_seconds": 3
     },
     "streaming": {
-        "streaming_time_seconds": 20
+        "streaming_time_seconds": 3
     },
     "ais":{
         "IP": "10.42.0.103",

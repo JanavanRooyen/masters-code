@@ -33,9 +33,9 @@ config = StreamConfig.from_json()
 sman = StreamingManager(config)
 
 # ----- Variables -----
-client_test = 'quick_look_processor'
+client_test = 'stream'
 server_test = 'stream'
-redpitaya_print = False
+redpitaya_print = True
 
 CLIENT_TESTS = {
     'stream':   stream,

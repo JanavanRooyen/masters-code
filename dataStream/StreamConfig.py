@@ -72,10 +72,13 @@ class StreamConfig:
             #     raise ValueError("Sweep time is out of bounds (0.33ms to 62.5ms)")
 
     def _compute_streaming(self):
+        if self.chunk_time > self.streaming_time:
+            print("Warning: Chunk time is longer than streaming time. Chunks will be set to streaming time.")
+
         self.chunk_length = (125e6 / self.dec_ADC) * self.chunk_time
         self.total_samples_per_channel = (125e6 / self.dec_ADC) * self.streaming_time
 
-        self.total_samples_per_channel = (125*10**6/self.dec_ADC)*self.streaming_time
+        self.total_samples_per_channel = (125e6/self.dec_ADC)*self.streaming_time
         if self.total_samples_per_channel%self.samples_in_ADC_half_buffer != 0:
             self.packets_to_send = self.total_samples_per_channel//self.samples_in_ADC_half_buffer + 1
         else:
@@ -84,7 +87,7 @@ class StreamConfig:
     def _compute_memory(self):
         if self.output_type == "chirp":
             # ------- DAC ---------
-            possible_sizes = 2**np.arange(10, 17) #TODO isn't 2**10 samples (i.e. 2**11 bytes) too small? Needs to be larger than 4096?
+            possible_sizes = 2**np.arange(10, 17)
             approx_blind_freq = 127.256e3 # approximation for frequency at which blind range ends
             range_res = 3e8/(2*self.bandwidth)
 
@@ -108,13 +111,15 @@ class StreamConfig:
             # log2 of the max possible samples in ADC half buffer
             max_samples_in_ADC_half_buffer_log2 = int((mem - 2*self.bytes_in_DAC_buffer-4*4096)//2).bit_length()-1-2
 
-            # create array of possible sizes, meeting all criteria (power of 2, bytes>4096 and samples in half buffer multiple of samples in sweep)
-            possible_sizes = 2**np.arange(10, max_samples_in_ADC_half_buffer_log2)
+            # create array of possible sizes, meeting all criteria (power of 2, bytes>=128 and samples in half buffer multiple of samples in sweep)
+            possible_sizes = 2**np.arange(5, max_samples_in_ADC_half_buffer_log2)
             N_sweep = self.samples_in_DAC_buffer/self.dec_ADC 
             possible_sizes = possible_sizes[possible_sizes%N_sweep == 0]
 
             # # assign values
             N = self.bytes_in_ADC_buffer//4
+            print(f"Desired ADC half buffer size in samples: {N}")
+            print(f"Possible sizes in samples: {possible_sizes}")
             self.samples_in_ADC_half_buffer = int(possible_sizes[np.argmax(possible_sizes>=N)])
             self.samples_in_ADC_buffer = 2*self.samples_in_ADC_half_buffer
             self.bytes_in_ADC_half_buffer = self.samples_in_ADC_buffer

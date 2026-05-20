@@ -141,8 +141,6 @@ class StreamingManager():
         plt.ioff()
         plt.show()
 
-        #TODO figure out why stop_flag isn't being set, and thereby stopping my main visualisation thread
-
     def connect_ais(self):
         try:
             self.ais_conn = psycopg2.connect(
