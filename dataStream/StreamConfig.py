@@ -78,7 +78,6 @@ class StreamConfig:
         self.chunk_length = (125e6 / self.dec_ADC) * self.chunk_time
         self.total_samples_per_channel = (125e6 / self.dec_ADC) * self.streaming_time
 
-        self.total_samples_per_channel = (125e6/self.dec_ADC)*self.streaming_time
         if self.total_samples_per_channel%self.samples_in_ADC_half_buffer != 0:
             self.packets_to_send = self.total_samples_per_channel//self.samples_in_ADC_half_buffer + 1
         else:
@@ -112,14 +111,13 @@ class StreamConfig:
             max_samples_in_ADC_half_buffer_log2 = int((mem - 2*self.bytes_in_DAC_buffer-4*4096)//2).bit_length()-1-2
 
             # create array of possible sizes, meeting all criteria (power of 2, bytes>=128 and samples in half buffer multiple of samples in sweep)
-            possible_sizes = 2**np.arange(5, max_samples_in_ADC_half_buffer_log2)
+            #TODO figure out true minimum ADC size (where CPU writer poll time does not exceed time between half-boundary crossings)
+            possible_sizes = 2**np.arange(10, max_samples_in_ADC_half_buffer_log2)
             N_sweep = self.samples_in_DAC_buffer/self.dec_ADC 
             possible_sizes = possible_sizes[possible_sizes%N_sweep == 0]
 
             # # assign values
             N = self.bytes_in_ADC_buffer//4
-            print(f"Desired ADC half buffer size in samples: {N}")
-            print(f"Possible sizes in samples: {possible_sizes}")
             self.samples_in_ADC_half_buffer = int(possible_sizes[np.argmax(possible_sizes>=N)])
             self.samples_in_ADC_buffer = 2*self.samples_in_ADC_half_buffer
             self.bytes_in_ADC_half_buffer = self.samples_in_ADC_buffer

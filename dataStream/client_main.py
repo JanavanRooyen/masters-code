@@ -35,7 +35,7 @@ sman = StreamingManager(config)
 # ----- Variables -----
 client_test = 'stream'
 server_test = 'stream'
-redpitaya_print = True
+redpitaya_print = False
 
 CLIENT_TESTS = {
     'stream':   stream,
