@@ -59,9 +59,11 @@ try:
     pass
 except KeyboardInterrupt:
     sman.close_socket_server()
+    sman.disconnect_ais()
 except Exception as e:
     print(f"Unexpected error: {e}")
     print(traceback.print_exc())
     sman.close_socket_server()
+    sman.disconnect_ais()
 
 wait = True

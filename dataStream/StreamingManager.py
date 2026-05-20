@@ -157,4 +157,6 @@ class StreamingManager():
             print("Error: Could not connect to AIS.")
     
     def disconnect_ais(self):
-        self.ais_conn.close()
+        if self.ais_conn is not None:
+            self.ais_conn.close()
+            print("AIS database disconnected")

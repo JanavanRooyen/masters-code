@@ -9,12 +9,6 @@ from utils import *
 from DataAnalysis import *
 import ais
 
-def stream_with_qlp(sman: StreamingManager, server_test: str):
-    '''
-    Run stream in one thread, and QLP in second thread.
-    '''
-
-    pass
 
 def stream_with_ais(sman: StreamingManager, server_test: str):
     '''
