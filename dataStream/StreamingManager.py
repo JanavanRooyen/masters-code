@@ -143,22 +143,6 @@ class StreamingManager():
 
         #TODO figure out why stop_flag isn't being set, and thereby stopping my main visualisation thread
 
-
-    def view_latest_file(self):
-        '''
-        View RD map of the most recent file in the streaming session.
-        '''
-
-        sessionData = DataAnalysis()
-
-        pass
-
-    def get_next_file(self):
-        '''
-        Return next file in output directory for quick look processor
-        '''
-        pass
-
     def connect_ais(self):
         try:
             self.ais_conn = psycopg2.connect(
@@ -167,6 +151,7 @@ class StreamingManager():
                 user=self.config.ais_user,
                 password=self.config.ais_pwrd
             )
+            self.ais_conn.autocommit = True
             print("AIS connected.")
         except psycopg2.OperationalError:
             print("Error: Could not connect to AIS.")
