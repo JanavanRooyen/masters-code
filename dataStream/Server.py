@@ -431,7 +431,7 @@ class Server():
             return np.concatenate((part1, part2))
         
 
-    # CLEAN THIS UP! (ideally deal with 1 or 2 channels more elegantly)
+    # TODO CLEAN THIS UP! (ideally deal with 1 or 2 channels more elegantly)
     def stream_DMA(self):
         '''
         Start DMA, and continously stream ADC data to client until the specified number of packets has been sent.
