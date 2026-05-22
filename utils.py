@@ -193,3 +193,5 @@ def check_json(json_file):
             json.dump(variables, file)
     else:
         print("No issues with json file")
+
+wait = True

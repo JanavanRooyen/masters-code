@@ -24,8 +24,8 @@ class DataAnalysis():
         self.max_range_unamb = self.fs * 3e8/(4*self.chirp_rate)
         self.R_sweep = 3e8*self.sweep_time/2
 
-        self.N_start = 2
-        self.N_stop = int(0.95*self.total_chirp_samples)
+        self.N_start = 55 #TODO test hardcode with other sweep times, or work around
+        self.N_stop = self.total_chirp_samples#int(0.95*self.total_chirp_samples)
         self.N_data = self.N_stop - self.N_start
 
         self.t_start = self.N_start * (self.sweep_time/self.total_chirp_samples)
@@ -187,7 +187,7 @@ class DataAnalysis():
         else:
             _, data = self.read_bin(file_counter)
         
-        data = data.astype(np.float32)
+        # data = data.astype(np.float32)
 
         N_slow = np.size(data)//self.total_chirp_samples
 
@@ -206,9 +206,9 @@ class DataAnalysis():
         N_end = len(self.range_axis) # maximum sample number for range gating
         epsilon = 1e-10
 
-        _, rd = self.bin_to_rd(file_counter, ch)
+        rd, _ = self.bin_to_rd(file_counter, ch)
         rd_rg = rd[:, N_start:N_end] # range gate to 50km
-        rd_dB = 10*np.log10(abs(rd_rg)+epsilon)
+        rd_dB = 20*np.log10(abs(rd_rg)+epsilon)
         minVal = np.min(rd_dB)
         maxVal = np.max(rd_dB)
         
@@ -221,16 +221,17 @@ class DataAnalysis():
         if im is None:
             im = ax.imshow(rd_dB, aspect='auto', vmin = minVal, vmax = maxVal)
 
-            x_tick_positions = np.arange(0, len(a), 10)
+            #TODO fix this far very small sweep times
+            x_tick_positions = np.arange(0, len(a), 1)
             ax.set_xticks(x_tick_positions)
             ax.set_xticklabels([f"{a[x]/1000:.1f}" for x in x_tick_positions], rotation=45)
 
-            tick_positions = np.arange(0, len(doppler_freq_axis), 1000)
-            ax.set_yticks(tick_positions)
-            ax.set_yticklabels([f"{doppler_freq_axis[i]:.1f}" for i in tick_positions])
+            # tick_positions = np.arange(0, len(doppler_freq_axis), 1000)
+            # ax.set_yticks(tick_positions)
+            # ax.set_yticklabels([f"{doppler_freq_axis[i]:.1f}" for i in tick_positions])
 
             ax.set_xlabel("Range (km)")
-            ax.set_ylabel("Doppler Shift (Hz)")
+            # ax.set_ylabel("Doppler Shift (Hz)")
 
             cbar = plt.colorbar(im, ax=ax, label='dB', orientation = 'vertical')
             plt.tight_layout()
@@ -246,7 +247,7 @@ class DataAnalysis():
     
     def plot_range(self, file_counter, ch=0, slowTime=0):
         mat, _ = self.bin_to_rd(file_counter, ch=ch)
-        plt.plot(self.range_axis[1:50], 10*np.log10(abs(mat[slowTime, 1:50])))
+        plt.plot(self.range_axis[1:50], 20*np.log10(abs(mat[slowTime, 1:50])))
 
     ###############################
     # Quick Look Processor
@@ -258,7 +259,7 @@ class DataAnalysis():
     
         _, rd = self.bin_to_rd(file_counter, ch)
         rd_rg = rd[:, N_start:N_end] # range gate to 50km
-        rd_dB = 10*np.log10(abs(rd_rg)+epsilon)
+        rd_dB = 20*np.log10(abs(rd_rg)+epsilon)
         minVal = np.min(rd_dB)
         maxVal = np.max(rd_dB)
 

@@ -31,13 +31,14 @@ def stream_and_view(sman: StreamingManager, server_test: str):
     '''
     socket_open = True
     while socket_open:
-        sman.start_stream(test=server_test)
+        sman.start_stream(server_test=server_test)
 
         temp = input('File template ([X] to skip):\n')
         while temp.lower() != 'x':
             try:
                 d = DataAnalysis(temp)
                 img_obj = d.view_rd(0)
+                plt.show()
                 temp = input('File template ([X] to skip):\n')
             except FileNotFoundError:
                 temp = input('Error: Incorrect naming convention.\nFile template ([X] to skip):\n')
