@@ -38,10 +38,56 @@ class Client():
 
         self._save_config()
     
+    def _get_config_dict(self):
+        config_dict = {
+            "ADC": {
+                "adc_decimation": self.config.dec_ADC,
+                "channel_state_1": self.config.ADC_channel_status[0],
+                "channel_state_2": self.config.ADC_channel_status[1],
+                "trigger_level": 0
+            },
+            "DAC": {
+                "dac_decimation": self.config.dec_DAC,
+                "channel_state_1": self.config.DAC_channel_status[0],
+                "channel_state_2": self.config.DAC_channel_status[1],
+                "output_type": self.config.output_type,
+                "centre_frequency": self.config.centre_frequency,
+                "output_amplitude": self.config.output_amplitude
+            },
+            "chirp": {
+                "bandwidth": self.config.bandwidth,
+                "sweep_time": self.config.sweep_time,
+                "derive_sweep_time": self.config.derive_sweep_time,
+                "blind_range": self.config.blind_range
+            },
+            "socket": {
+                "IP": self.config.hostIP,
+                "port": self.config.port
+            },
+            "memory": {
+                "ADC_buffer_size_bytes": self.config.bytes_in_ADC_buffer
+            },
+            "file_manager": {
+                "chunk_time_seconds": self.config.chunk_time
+            },
+            "streaming": {
+                "streaming_time_seconds": self.config.streaming_time
+            },
+            "ais":{
+                "IP": self.config.aisIP,
+                "dbname": self.config.ais_dbname,
+                "user": self.config.ais_user,
+                "password": self.config.ais_pwrd
+            }
+        }
+
+        return config_dict
+
     def _save_config(self):
+
         filename = self.output_file_template + '.json'
         with open(filename, 'w') as file:
-            json.dump(asdict((self.config)), file)
+            json.dump(self._get_config_dict(), file, indent=4)
 
     def get_next_output_file(self,file_counter):
         '''
