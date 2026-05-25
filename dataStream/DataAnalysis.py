@@ -13,10 +13,14 @@ class DataAnalysis():
         self.filename_template = str((self.dir/'data'/filename_template/filename_template).resolve())
         self.hdf5_filename = str((self.dir/'data'/f"{self.filename_template}.hdf5").resolve())
 
-        self._load_config()
+        self._load_qlp_config()
+        self._load_data_config()
         time_axis_chunk = None
         frequency_axis_chunk = None
 
+        # ────────────────────────────────────────────────────────────
+        # ----- Radar Parameters -----
+        # ────────────────────────────────────────────────────────────
         self.chirp_rate = self.bandwidth/self.sweep_time
         self.fs = 125e6/self.dec_ADC
         self.total_chirp_samples = int(self.sweep_time * self.fs)
@@ -24,8 +28,8 @@ class DataAnalysis():
         self.max_range_unamb = self.fs * 3e8/(4*self.chirp_rate)
         self.R_sweep = 3e8*self.sweep_time/2
 
-        self.N_start = 55 #TODO test hardcode with other sweep times, or work around
-        self.N_stop = self.total_chirp_samples#int(0.95*self.total_chirp_samples)
+        self.N_start = int(2*self.range_first_return*125e6/(3e8*self.dec_ADC))
+        self.N_stop = self.total_chirp_samples
         self.N_data = self.N_stop - self.N_start
 
         self.t_start = self.N_start * (self.sweep_time/self.total_chirp_samples)
@@ -34,12 +38,15 @@ class DataAnalysis():
 
         self.range_res_calc = 3e8/(2*self.bandwidth) * self.sweep_time/self.data_time
         
+        # ────────────────────────────────────────────────────────────
+        # ----- Plotting Parameters -----
+        # ────────────────────────────────────────────────────────────
         self.f_beat_axis = np.fft.rfftfreq(self.N_data, d=1.0/self.fs)
         self.range_axis = self.f_beat_axis * 3e8 / (2*self.chirp_rate)
         self.range_res = self.range_axis[1] - self.range_axis[0]
 
 
-    def _load_config(self):
+    def _load_data_config(self):
         filename = self.filename_template + '.json'
         with open(filename) as f:
             v = json.load(f)
@@ -59,6 +66,23 @@ class DataAnalysis():
         self.chunk_length = v['chunk_length']
         self.samples_in_DAC_buffer = v['samples_in_DAC_buffer']
         self.total_packets_sent = v['packets_to_send']
+
+    def _load_qlp_config(self):
+        filename = str((self.dir/'qlp_config.json').resolve())
+        with open(filename) as f:
+            v = json.load(f)
+
+        self.range_first_return = v['range']['first_return']
+        self.range_min_view = v['range']['min_view']
+        self.range_max_view = v['range']['max_view']
+
+        self.doppler_min_view = v['doppler']['min_view']
+        self.doppler_max_view = v['doppler']['max_view']
+
+        self.plot_dynamic_range_dB = v['plot']['dynamic_range_dB']
+        self.plot_figsize = [int(x) for x in v['plot']['figsize'].replace(" ", "").split(",")]
+        self.num_x_ticks = v['plot']['num_x_ticks']
+        self.num_y_ticks = v['plot']['num_y_ticks']
 
     def get_time_axis(self):
         pass
@@ -180,7 +204,6 @@ class DataAnalysis():
         pass
 
     def bin_to_rd(self, file_counter, ch=0):
-        filename = self.get_numbered_bin(file_counter)
 
         if ch==0:
             data, _ = self.read_bin(file_counter)
@@ -194,44 +217,74 @@ class DataAnalysis():
         sf_mat = np.resize(data, (N_slow, self.total_chirp_samples))
         sf_mat_rg = sf_mat[:, self.N_start:self.N_stop] # range gate
         
-        # Add this before the range FFT:
-        # sf_mat_rg -= sf_mat_rg.mean(axis=1, keepdims=True)
-        
         sb_mat = np.fft.rfft(sf_mat_rg, axis=1)
         doppBeat_mat = np.fft.fftshift(np.fft.fft(sb_mat, axis=0), axes=(0,))
     
         return sb_mat, doppBeat_mat
 
-    def view_rd(self, file_counter, im, fig=None, ax=None, ch=0, N_start = 1):
-        N_end = len(self.range_axis) # maximum sample number for range gating
-        epsilon = 1e-10
-
-        rd, _ = self.bin_to_rd(file_counter, ch)
-        rd_rg = rd[:, N_start:N_end] # range gate to 50km
-        rd_dB = 20*np.log10(abs(rd_rg)+epsilon)
-        minVal = np.min(rd_dB)
-        maxVal = np.max(rd_dB)
+    def get_doppler_axis(self, N_slow):
+        '''
+        Return the doppler frequency axis, given the number of slow-time samples
+        '''
+        return np.fft.fftshift(np.fft.fftfreq(N_slow, d=self.sweep_time))
         
-        doppler_freq_axis = np.fft.fftshift(np.fft.fftfreq(np.shape(rd)[0], d=self.sweep_time))
-        a = self.range_axis[N_start:N_end] # range gate range axis
+    def gate_matrix(self, rd, range_axis, doppler_axis):
 
+        Nr_start = np.argmax(range_axis >= self.range_min_view)
+        Nr_end = np.argmax(range_axis >= self.range_max_view)
+        range_axis_gated = range_axis[Nr_start:Nr_end]
+        
+        Nd_start = np.argmax(doppler_axis >= self.doppler_min_view)
+        Nd_end = np.argmax(doppler_axis >= self.doppler_max_view)
+        doppler_axis_gated = doppler_axis[Nd_start:Nd_end]
+
+        rd_rg = rd[Nd_start:Nd_end, Nr_start:Nr_end]
+
+        return rd_rg, range_axis_gated, doppler_axis_gated
+
+    def convert_to_magnitude(self, rd):
+        epsilon = 1e-10
+        return 20*np.log10(abs(rd) + epsilon)
+
+    def normalise_dynamic_range(self, rd, dB = True):
+        if dB:
+            rd_offset = rd + (-1*np.min(rd))
+        else:
+            rd_dB = self.convert_to_magnitude(rd)
+            rd_offset = rd_dB + (-1*np.min(rd_dB))
+
+        return rd_offset/np.max(rd_offset)*self.plot_dynamic_range_dB
+
+    def view_rd(self, file_counter, im=None, fig=None, ax=None, ch=0, doppler_processing=True):
+        if doppler_processing:
+            _, rd = self.bin_to_rd(file_counter, ch)
+        else:
+            rd, _ = self.bin_to_rd(file_counter, ch)
+        
+        rd_rg, range_axis_gated, doppler_axis_gated = self.gate_matrix(rd, self.range_axis, self.get_doppler_axis(np.shape(rd)[0]))
+       
+        rd_dB = self.convert_to_magnitude(rd_rg)
+        rd_dB_norm = self.normalise_dynamic_range(rd_dB)
+        maxVal = np.max(rd_dB_norm)
+        minVal = np.min(rd_dB_norm)
+        
         if fig is None and ax is None:
-            fig, ax = plt.subplots(figsize=(12, 5))
+            fig, ax = plt.subplots(figsize=(self.plot_figsize[0], self.plot_figsize[1]))
 
         if im is None:
-            im = ax.imshow(rd_dB, aspect='auto', vmin = minVal, vmax = maxVal)
+            im = ax.imshow(rd_dB_norm, aspect='auto', vmin = minVal, vmax = maxVal)
 
             #TODO fix this far very small sweep times
-            x_tick_positions = np.arange(0, len(a), 1)
+            x_tick_positions = np.linspace(0, len(range_axis_gated), self.num_x_ticks, endpoint=False)
             ax.set_xticks(x_tick_positions)
-            ax.set_xticklabels([f"{a[x]/1000:.1f}" for x in x_tick_positions], rotation=45)
+            ax.set_xticklabels([f"{(range_axis_gated[int(x)]+self.range_res/2)/1000:.1f}" for x in x_tick_positions], rotation=45)
 
-            # tick_positions = np.arange(0, len(doppler_freq_axis), 1000)
-            # ax.set_yticks(tick_positions)
-            # ax.set_yticklabels([f"{doppler_freq_axis[i]:.1f}" for i in tick_positions])
+            tick_positions = np.linspace(0, len(doppler_axis_gated), self.num_y_ticks, endpoint=False)
+            ax.set_yticks(tick_positions)
+            ax.set_yticklabels([f"{doppler_axis_gated[int(i)]:.1f}" for i in tick_positions])
 
             ax.set_xlabel("Range (km)")
-            # ax.set_ylabel("Doppler Shift (Hz)")
+            ax.set_ylabel("Doppler Shift (Hz)")
 
             cbar = plt.colorbar(im, ax=ax, label='dB', orientation = 'vertical')
             plt.tight_layout()
