@@ -16,10 +16,19 @@ def parse_args():
         action='append',
         help="Path to a .npy file containing data to insert as a column"
     )
+    parser.add_argument(
+        '-c', "--columnNames",
+        action='append',
+        help ='Column name for csv file, corresponding to the order of data provided.'
+    )
+    parser.add_argument(
+        '-s', '--savePath',
+        help='Path for saving the csv file.'
+    )
     return parser.parse_args()
 
 
-def load_array(file):
+def load_npy(file):
     try:
         data = np.load(file)
         print(f"Loaded array with shape {data.shape} and dtype {data.dtype}")
@@ -31,28 +40,41 @@ def load_array(file):
         print(f"Error loading file: {e}")
         sys.exit(1)
     
+def save_as_csv(data, path, col):
+    if col:
+        col_names = ",".join(col)
+        np.savetxt(path, data, delimiter=',', header=col_names, comments='')
+        print(f"Data saved to {path}, with column names: {", ".join(col)}")
+    else:
+        np.savetxt(path, data, delimiter=',')
+        print(f"Data saved to {path}")
+
+def load_data_matrix(paths):
+    allData = np.array([], dtype=object)
+    
+    for file in paths:
+        data = load_npy(file)
+        allData = np.append(allData, data)
+    
+    columns = len(paths)
+    allData = np.reshape(allData, (columns, len(data))).T    
+
+    print(f"Created array of shape {np.shape(allData)}")
+
+    return allData
 
 
 def main():
 
     args = parse_args()
-    allData = np.array([])
-    for file in args.data:
-        data = load_array(file)
-        allData = np.append(allData, data)
-    print(np.shape(allData))
-    columns = len(args.data)
-    print(args.data)
-    print(columns)
-    allData = np.reshape(allData, (len(data), columns))
-    print(np.shape(allData))
-    print(allData[1000:1010, 0])
-    print(allData[1000:1010, 1])
-    plt.plot(allData[:, 1])
-    plt.show()
+    data = load_data_matrix(args.data)
+    if args.savePath:
+        save_as_csv(data, args.savePath, args.columnNames)
+    else:
+        save_as_csv(data, args.data[0][:-3]+'csv', args.columnNames)
     
 
 
 if __name__ == "__main__":
-    
+    wait = True
     main()
