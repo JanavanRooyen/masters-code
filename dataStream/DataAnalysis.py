@@ -303,7 +303,7 @@ class DataAnalysis():
             plt.tight_layout()
         else:
             # Subsequent calls: just update the data and color limits
-            im.set_data(rd_dB)
+            im.set_data(rd_dB_norm)
             im.set_clim(vmin=minVal, vmax=maxVal)
         
         fig.canvas.draw()
