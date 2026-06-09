@@ -20,7 +20,7 @@
         "blind_range": 5000
     },
     "socket": {
-        "IP": "10.42.0.42",
+        "IP": "192.168.100.42",
         "port": 65433
     },
     "memory": {
@@ -33,7 +33,7 @@
         "streaming_time_seconds": 5
     },
     "ais":{
-        "IP": "10.42.0.103",
+        "IP": "192.168.100.43",
         "dbname": "ais",
         "user": "ais-pi",
         "password": "ais-pi"
