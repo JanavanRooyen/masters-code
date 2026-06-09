@@ -26,14 +26,14 @@ def main():
 ########################
 
 # Update remote files
-# subprocess.run(['/home/jana/masters/codebase/dataStream/send_files.sh'])
+subprocess.run(['dataStream/send_files.sh'])
 
 # ----- Instantiation -----
 config = StreamConfig.from_json()
 sman = StreamingManager(config)
 
 # ----- Variables -----
-client_test = 'stream'
+client_test = 'quick_look_processor'
 server_test = 'stream'
 redpitaya_print = False
 
@@ -53,9 +53,9 @@ SERVER_TESTS = [
 
 # ----- Run Main -----
 try:
-    # sman.create_socket_server(verbose=redpitaya_print)
-    # main()
-    # sman.close_socket_server()
+    sman.create_socket_server(verbose=redpitaya_print)
+    main()
+    sman.close_socket_server()
     pass
 except KeyboardInterrupt:
     sman.close_socket_server()

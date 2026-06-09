@@ -2,7 +2,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import xml.etree.ElementTree as ET
 import os
-import matplot2tikz
+# import matplot2tikz
 import json
 plt.style.use('thesis.mplstyle')
 

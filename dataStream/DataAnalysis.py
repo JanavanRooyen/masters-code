@@ -50,22 +50,35 @@ class DataAnalysis():
         filename = self.filename_template + '.json'
         with open(filename) as f:
             v = json.load(f)
-        self.dec_ADC = v['dec_ADC']
-        self.ADC_channel_status = v['ADC_channel_status']
-        self.trig_lvl = v['trig_lvl']
-        self.dec_DAC = v['dec_DAC']
-        self.DAC_channel_status = v['DAC_channel_status']
-        self.centre_frequency = v['centre_frequency']
-        self.output_amplitude = v['output_amplitude']
-        self.output_type = v['output_type']
-        self.streaming_time = v['streaming_time']
-        self.chunk_time = v['chunk_time']
-        self.samples_in_ADC_half_buffer = v['samples_in_ADC_half_buffer']
-        self.bandwidth = v['bandwidth']
-        self.sweep_time = v['sweep_time']
-        self.chunk_length = v['chunk_length']
-        self.samples_in_DAC_buffer = v['samples_in_DAC_buffer']
-        self.total_packets_sent = v['packets_to_send']
+        
+        # ADC
+        self.dec_ADC = v['ADC']['adc_decimation']
+        self.ADC_channel_status = [v['ADC']['channel_state_1'], v['ADC']['channel_state_2']]
+        self.trig_lvl = v['ADC']['trigger_level']
+        
+        # DAC
+        self.dec_DAC = v['DAC']['dac_decimation']
+        self.DAC_channel_status = [v['DAC']['channel_state_1'], v['DAC']['channel_state_2']]
+        self.centre_frequency = v['DAC']['centre_frequency']
+        self.output_amplitude = v['DAC']['output_amplitude']
+        self.output_type = v['DAC']['output_type']
+        
+        # chirp
+        self.bandwidth = v['chirp']['bandwidth']
+        self.sweep_time = v['chirp']['sweep_time']
+
+        # streaming
+        self.streaming_time = v['streaming']['streaming_time_seconds']
+        self.total_packets_sent = v['streaming']['streaming_time_packets']
+
+        # file manager
+        self.chunk_time = v['file_manager']['chunk_time_seconds']
+        self.chunk_length = (125e6 / self.dec_ADC) * self.chunk_time
+
+        # memory
+        self.samples_in_ADC_half_buffer = v['memory']['ADC_half-buffer_size_samples']
+        self.samples_in_DAC_buffer = v['memory']['DAC_buffer_size_samples']
+        
 
     def _load_qlp_config(self):
         filename = str((self.dir/'qlp_config.json').resolve())

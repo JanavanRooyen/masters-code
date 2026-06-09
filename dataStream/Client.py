@@ -65,13 +65,19 @@ class Client():
                 "port": self.config.port
             },
             "memory": {
-                "ADC_buffer_size_bytes": self.config.bytes_in_ADC_buffer
+                "ADC_buffer_size_bytes": self.config.bytes_in_ADC_buffer,
+                "ADC_buffer_size_samples": self.config.samples_in_ADC_buffer,
+                "ADC_half-buffer_size_bytes": self.config.bytes_in_ADC_half_buffer,
+                "ADC_half-buffer_size_samples": self.config.samples_in_ADC_half_buffer,
+                "DAC_buffer_size_samples": self.config.samples_in_DAC_buffer
             },
             "file_manager": {
-                "chunk_time_seconds": self.config.chunk_time
+                "chunk_time_seconds": self.config.chunk_time,
+                "chunk_time_samples": self.config.chunk_length
             },
             "streaming": {
-                "streaming_time_seconds": self.config.streaming_time
+                "streaming_time_seconds": self.config.streaming_time,
+                "streaming_time_packets": self.config.packets_to_send
             },
             "ais":{
                 "IP": self.config.aisIP,

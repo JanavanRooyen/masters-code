@@ -11,7 +11,7 @@ REMOTE_DIR="~"
 PORT=22
 IDENTITY=""
 FILE_LIST="rp-files.txt"           # <-- change to your default txt file
-REMOTE_HOST="root@10.42.0.42" # <-- change to your default host
+REMOTE_HOST="root@192.168.100.42" # <-- change to your default host
 
 # --- Help ---
 usage() {
