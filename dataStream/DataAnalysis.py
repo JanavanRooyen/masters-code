@@ -309,7 +309,7 @@ class DataAnalysis():
         fig.canvas.draw()
         fig.canvas.flush_events()
     
-        return im
+        return im, fig, ax
     
     def plot_range(self, file_counter, ch=0, slowTime=0):
         mat, _ = self.bin_to_rd(file_counter, ch=ch)
