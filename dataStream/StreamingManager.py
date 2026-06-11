@@ -111,22 +111,25 @@ class StreamingManager():
 
         def process():
             # FFT processing
-            tmpl = f"{cli.date}_{cli.time}"
-            dataA = DataAnalysis(tmpl)
             counter = 0
 
             # continously plot range-doppler images throughout streaming
             while not stop_flag.is_set():
                 if Path(cli.get_next_output_bin(counter + 1)).is_file():
                     _, rd = dataA.bin_to_rd(counter, 0)
-                    rd_rg, range_ax, dopp_ax= dataA.gate_matrix(rd, dataA.range_axis, dataA.get_doppler_axis(np.shape(rd)[0]))
-                    rd_dB = dataA.convert_to_magnitude(rd_rg)
-                    rd_dB_norm = dataA.normalise_dynamic_range(rd_dB)
+                    rd_dB_norm, range_ax, dopp_ax = dataA.rd_plot_processing(rd)
                     plot_queue.put((rd_dB_norm, range_ax, dopp_ax))
                     counter += 1
+                else:
+                    time.sleep(sleep_time)
+
+        # Data Analysis setup
+        cli = Client(self.config)
+        tmpl = f"{cli.date}_{cli.time}"
+        dataA = DataAnalysis(tmpl)
+        sleep_time = dataA.chunk_time*0.1
 
         # thread setup
-        cli = Client(self.config)
         stop_flag = threading.Event()
         plot_queue = queue.Queue()
         stream_thread = threading.Thread(target=stream)
@@ -135,41 +138,16 @@ class StreamingManager():
         process_thread.start()
 
         # main: data visualisation
-        tmpl = f"{cli.date}_{cli.time}"
-        dataA = DataAnalysis(tmpl)
         plt.ion()
-
         fig, ax = plt.subplots(figsize=(dataA.plot_figsize[0], dataA.plot_figsize[1]))
         im = None
 
         while not stop_flag.is_set() or not plot_queue.empty():
             try:
                 rd_dB_norm, range_ax, dopp_ax = plot_queue.get(timeout=0.1)
-                if im is None:
-                    im = ax.imshow(rd_dB_norm, aspect='auto', vmin = rd_dB_norm.min(), vmax = rd_dB_norm.max())
-
-                    #TODO fix this far very small sweep times
-                    x_tick_positions = np.linspace(0, len(range_ax), self.num_x_ticks, endpoint=False)
-                    ax.set_xticks(x_tick_positions)
-                    ax.set_xticklabels([f"{(range_ax[int(x)]+self.range_res/2)/1000:.1f}" for x in x_tick_positions], rotation=45)
-
-                    tick_positions = np.linspace(0, len(dopp_ax), self.num_y_ticks, endpoint=False)
-                    ax.set_yticks(tick_positions)
-                    ax.set_yticklabels([f"{dopp_ax[int(i)]:.1f}" for i in tick_positions])
-
-                    ax.set_xlabel("Range (km)")
-                    ax.set_ylabel("Doppler Shift (Hz)")
-
-                    cbar = plt.colorbar(im, ax=ax, label='dB', orientation = 'vertical')
-                    plt.tight_layout()
-                else:
-                    im.set_data(rd_dB_norm)
-                    im.set_clim(vmin=rd_dB_norm.min, vmax=rd_dB_norm.max)
-
-                fig.canvas.draw()
-                fig.canvas.flush_events()
+                im, fig, ax = dataA.view_rd(rd=rd_dB_norm, range_ax=range_ax, dopp_ax=dopp_ax, im=im, fig=fig, ax=ax)
             except queue.Empty:
-                plt.pause(0.05)
+                plt.pause(0.1)
         
             
         # Close

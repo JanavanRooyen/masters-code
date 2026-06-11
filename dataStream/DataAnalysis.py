@@ -268,33 +268,34 @@ class DataAnalysis():
 
         return rd_offset/np.max(rd_offset)*self.plot_dynamic_range_dB
 
-    def view_rd(self, file_counter, im=None, fig=None, ax=None, ch=0, doppler_processing=True):
-        if doppler_processing:
-            _, rd = self.bin_to_rd(file_counter, ch)
-        else:
-            rd, _ = self.bin_to_rd(file_counter, ch)
-        
+    def rd_plot_processing(self, rd):
+        '''
+        Perform range and doppler gating, as well as dB normalisation for plotting
+        '''
         rd_rg, range_axis_gated, doppler_axis_gated = self.gate_matrix(rd, self.range_axis, self.get_doppler_axis(np.shape(rd)[0]))
        
         rd_dB = self.convert_to_magnitude(rd_rg)
         rd_dB_norm = self.normalise_dynamic_range(rd_dB)
-        maxVal = np.max(rd_dB_norm)
-        minVal = np.min(rd_dB_norm)
-        
+        return rd_dB_norm, range_axis_gated, doppler_axis_gated
+
+    def view_rd(self, rd, range_ax, dopp_ax, im=None, fig=None, ax=None):
+        '''
+        Plot the range-doppler map with the provided matrix and axes. Returns the matplotlib objects.
+        '''
+
         if fig is None and ax is None:
             fig, ax = plt.subplots(figsize=(self.plot_figsize[0], self.plot_figsize[1]))
 
         if im is None:
-            im = ax.imshow(rd_dB_norm, aspect='auto', vmin = minVal, vmax = maxVal)
+            im = ax.imshow(rd, aspect='auto', vmin = rd.min(), vmax = rd.max())
 
-            #TODO fix this far very small sweep times
-            x_tick_positions = np.linspace(0, len(range_axis_gated), self.num_x_ticks, endpoint=False)
+            x_tick_positions = np.linspace(0, len(range_ax), self.num_x_ticks, endpoint=False)
             ax.set_xticks(x_tick_positions)
-            ax.set_xticklabels([f"{(range_axis_gated[int(x)]+self.range_res/2)/1000:.1f}" for x in x_tick_positions], rotation=45)
+            ax.set_xticklabels([f"{(range_ax[int(x)]+self.range_res/2)/1000:.1f}" for x in x_tick_positions], rotation=45)
 
-            tick_positions = np.linspace(0, len(doppler_axis_gated), self.num_y_ticks, endpoint=False)
+            tick_positions = np.linspace(0, len(dopp_ax), self.num_y_ticks, endpoint=False)
             ax.set_yticks(tick_positions)
-            ax.set_yticklabels([f"{doppler_axis_gated[int(i)]:.1f}" for i in tick_positions])
+            ax.set_yticklabels([f"{dopp_ax[int(i)]:.1f}" for i in tick_positions])
 
             ax.set_xlabel("Range (km)")
             ax.set_ylabel("Doppler Shift (Hz)")
@@ -303,11 +304,28 @@ class DataAnalysis():
             plt.tight_layout()
         else:
             # Subsequent calls: just update the data and color limits
-            im.set_data(rd_dB_norm)
-            im.set_clim(vmin=minVal, vmax=maxVal)
+            im.set_data(rd)
+            im.set_clim(vmin=rd.min(), vmax=rd.max())
         
         fig.canvas.draw()
         fig.canvas.flush_events()
+    
+        return im, fig, ax
+
+    def bin_to_rd_plot(self, file_counter, im=None, fig=None, ax=None, ch=0, doppler_processing=True):
+        '''
+        Convert binary file to a range doppler matrix, perform gating and normalisation, and plot.
+        Returns matplotlib objects.
+        '''
+
+        if doppler_processing:
+            _, rd = self.bin_to_rd(file_counter, ch)
+        else:
+            rd, _ = self.bin_to_rd(file_counter, ch)
+        
+        rd_dB_norm, range_axis_gated, doppler_axis_gated = self.rd_plot_processing(rd)
+
+        im, fig, ax = self.view_rd(rd_dB_norm, range_axis_gated, doppler_axis_gated, im=im, fig=fig, ax=ax)
     
         return im, fig, ax
     
