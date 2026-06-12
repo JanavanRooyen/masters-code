@@ -15,8 +15,6 @@ class DataAnalysis():
 
         self._load_qlp_config()
         self._load_data_config()
-        time_axis_chunk = None
-        frequency_axis_chunk = None
 
         # ────────────────────────────────────────────────────────────
         # ----- Radar Parameters -----
