@@ -13,6 +13,7 @@ import pytz
 import h5py
 import time
 import threading
+import queue
 
 
 class StreamingManager():
@@ -106,38 +107,54 @@ class StreamingManager():
             client_socket = self.connect_socket_client()
             client_socket.sendall(f"{server_test}\n".encode())
             cli.client(client_socket)
-            stop_flag.set()            
+            stop_flag.set()         
 
-        # thread setup
+        def process():
+            # FFT processing
+            counter = 0
+
+            # continously plot range-doppler images throughout streaming
+            while not stop_flag.is_set():
+                if Path(cli.get_next_output_bin(counter + 1)).is_file():
+                    _, rd = dataA.bin_to_rd(counter, 0)
+                    rd_dB_norm, range_ax, dopp_ax = dataA.rd_plot_processing(rd)
+                    plot_queue.put((rd_dB_norm, range_ax, dopp_ax))
+                    counter += 1
+                else:
+                    time.sleep(sleep_time)
+
+        # Data Analysis setup
         cli = Client(self.config)
-        stop_flag = threading.Event()
-        stream_thread = threading.Thread(target=stream)
-        stream_thread.start()
-
-        # main: data visualisation
         tmpl = f"{cli.date}_{cli.time}"
         dataA = DataAnalysis(tmpl)
+        sleep_time = dataA.chunk_time*0.1
+
+        # thread setup
+        stop_flag = threading.Event()
+        plot_queue = queue.Queue()
+        stream_thread = threading.Thread(target=stream)
+        process_thread = threading.Thread(target=process)
+        stream_thread.start()
+        process_thread.start()
+
+        # main: data visualisation
         plt.ion()
-        counter = 0
-        fig, ax = plt.subplots(figsize=(12, 5))
+        fig, ax = plt.subplots(figsize=(dataA.plot_figsize[0], dataA.plot_figsize[1]))
         im = None
 
-        # continously plot range-doppler images throughout streaming
-        while not stop_flag.is_set():
-            while not Path(cli.get_next_output_bin(counter+1)).is_file():
-                if stop_flag.is_set():
-                    break
-            
-            if stop_flag.is_set():
-                break
-            
-            im = dataA.view_rd(counter, fig=fig, ax=ax, im=im)
-            counter += 1
+        while not stop_flag.is_set() or not plot_queue.empty():
+            try:
+                rd_dB_norm, range_ax, dopp_ax = plot_queue.get(timeout=0.1)
+                im, fig, ax = dataA.view_rd(rd=rd_dB_norm, range_ax=range_ax, dopp_ax=dopp_ax, im=im, fig=fig, ax=ax)
+            except queue.Empty:
+                plt.pause(0.1)
+        
             
         # Close
         print("Streaming flag raised.")
         print("Close figure to continue.")
         stream_thread.join()
+        process_thread.join()
         plt.ioff()
         plt.show()
 
