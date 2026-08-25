@@ -273,7 +273,7 @@ class Server():
         self.output_signal = self.config.output_amplitude*np.sin(phase)
         return self.output_signal
     
-    def define_single_freq_signal(self):
+    def define_tone(self):
         '''
         Define the transmit, single-frequency signal.
         Signal is stored in self.output_signal.
@@ -298,8 +298,8 @@ class Server():
         if self.output_signal is None:
             if self.config.output_type == "chirp":
                 self.define_chirp()
-            elif self.config.output_type == "constant_frequency":
-                self.define_single_freq_signal()
+            elif self.config.output_type == "tone":
+                self.define_tone()
 
 
         # Configure DAC output for OUT1

@@ -10,7 +10,8 @@ class DataAnalysis():
 
     def __init__(self, filename_template):
         self.dir = Path(__file__).parent
-        self.filename_template = str((self.dir/'data'/filename_template/filename_template).resolve())
+        self.filename_template = filename_template
+        self.filepath_template = str((self.dir/'data'/filename_template/filename_template).resolve())
         self.hdf5_filename = str((self.dir/'data'/f"{self.filename_template}.hdf5").resolve())
 
         self._load_qlp_config()
@@ -45,7 +46,7 @@ class DataAnalysis():
 
 
     def _load_data_config(self):
-        filename = self.filename_template + '.json'
+        filename = self.filepath_template + '.json'
         with open(filename) as f:
             v = json.load(f)
         
@@ -102,7 +103,7 @@ class DataAnalysis():
         pass
 
     def create_hd5f(self):
-        binary_files = [x for x in os.listdir((self.dir / 'data').resolve()) if self.filename_template in x]
+        binary_files = [x for x in os.listdir((self.dir / 'data'/self.filename_template).resolve()) if 'bin' in x]
 
         ch1_data = np.zeros(int(self.total_packets_sent*self.samples_in_ADC_half_buffer))
         ch2_data = np.zeros(int(self.total_packets_sent*self.samples_in_ADC_half_buffer))
@@ -172,7 +173,7 @@ class DataAnalysis():
         file_counter_str = str(file_counter)
         counter_suffix = ['0', '0', '0', '0']
         counter_suffix[-len(file_counter_str):] = file_counter_str
-        output_file = self.filename_template + '_' + ''.join(counter_suffix)
+        output_file = self.filepath_template + '_' + ''.join(counter_suffix)
         return output_file
 
     def get_numbered_bin(self, file_counter):
@@ -208,11 +209,41 @@ class DataAnalysis():
             ch2_data = data
             
         return ch1_data, ch2_data
+
+    def read_hdf5(self):
+        '''
+        Read all channel data from hdf5 file, return a np array
+        '''
+        try:
+            f = h5py.File(self.hdf5_filename, 'r')
+        except FileNotFoundError:
+            self.create_hd5f()
+            f = h5py.File(self.hdf5_filename, 'r')
+        
+        ch1_data = f['raw_data']['rp1']['ch1'][:]
+        ch2_data = f['raw_data']['rp1']['ch2'][:]
+
+        f.close()
+
+        return ch1_data, ch2_data
     
     ###############################
     # Range Doppler Maps
     ###############################
-        pass
+
+    def data_to_rd(self, data):
+        '''
+        convert np array to range doppler map
+        '''
+        N_slow = np.size(data)//self.total_chirp_samples
+
+        sf_mat = np.resize(data, (N_slow, self.total_chirp_samples))
+        sf_mat_rg = sf_mat[:, self.N_start:self.N_stop] # range gate
+        
+        sb_mat = np.fft.rfft(sf_mat_rg*np.blackman(self.N_data), axis=1) #TODO if apply window, do *np.blackman(self.N_data) inside fft function (i.e. window in time domain)
+        doppBeat_mat = np.fft.fftshift(np.fft.fft(sb_mat, axis=0), axes=(0,))
+    
+        return sb_mat, doppBeat_mat
 
     def bin_to_rd(self, file_counter, ch=0):
 
@@ -223,15 +254,23 @@ class DataAnalysis():
         
         # data = data.astype(np.float32)
 
-        N_slow = np.size(data)//self.total_chirp_samples
-
-        sf_mat = np.resize(data, (N_slow, self.total_chirp_samples))
-        sf_mat_rg = sf_mat[:, self.N_start:self.N_stop] # range gate
-        
-        sb_mat = np.fft.rfft(sf_mat_rg*np.blackman(self.N_data), axis=1) #TODO if apply window, do *np.blackman(self.N_data) inside fft function (i.e. window in time domain)
-        doppBeat_mat = np.fft.fftshift(np.fft.fft(sb_mat, axis=0), axes=(0,))
+        sb_mat, doppBeat_mat = self.data_to_rd(data)
     
         return sb_mat, doppBeat_mat
+
+    def hdf5_to_rd(self, ch=0):
+
+        if ch==0:
+            data, _ = self.read_hdf5()
+        else:
+            _, data = self.read_hdf5()
+        
+        # data = data.astype(np.float32)
+
+        sb_mat, doppBeat_mat = self.data_to_rd(data)
+    
+        return sb_mat, doppBeat_mat
+        
 
     def get_doppler_axis(self, N_slow):
         '''
@@ -320,13 +359,26 @@ class DataAnalysis():
             _, rd = self.bin_to_rd(file_counter, ch)
         else:
             rd, _ = self.bin_to_rd(file_counter, ch)
+
+        rd_dB_norm, range_axis_gated, doppler_axis_gated = self.rd_plot_processing(rd)
+
+        im, fig, ax = self.view_rd(rd_dB_norm, range_axis_gated, doppler_axis_gated, im=im, fig=fig, ax=ax)
+    
+        return im, fig, ax
+
+    def hdf5_to_rd_plot(self, im=None, fig=None, ax=None, ch=0, doppler_processing=True):
+
+        if doppler_processing:
+            _, rd = self.hdf5_to_rd(ch)
+        else:
+            rd, _ = self.hdf5_to_rd(ch)
         
         rd_dB_norm, range_axis_gated, doppler_axis_gated = self.rd_plot_processing(rd)
 
         im, fig, ax = self.view_rd(rd_dB_norm, range_axis_gated, doppler_axis_gated, im=im, fig=fig, ax=ax)
     
         return im, fig, ax
-    
+
     def plot_range(self, file_counter, ch=0, slowTime=0):
         mat, _ = self.bin_to_rd(file_counter, ch=ch)
         plt.plot(self.range_axis[1:50], 20*np.log10(abs(mat[slowTime, 1:50])))
