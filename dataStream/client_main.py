@@ -26,7 +26,7 @@ def main():
 ########################
 
 # Update remote files
-subprocess.run(['dataStream/send_files.sh'])
+# subprocess.run(['dataStream/send_files.sh'])
 
 # ----- Instantiation -----
 config = StreamConfig.from_json()
