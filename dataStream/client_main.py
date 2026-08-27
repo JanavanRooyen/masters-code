@@ -21,7 +21,7 @@ def main():
       cli_test_to_run = CLIENT_TESTS[client_test]
       cli_test_to_run(sman=sman, server_test=server_test)
 
-########################
+########################n
 # Main
 ########################
 
@@ -33,7 +33,7 @@ config = StreamConfig.from_json()
 sman = StreamingManager(config)
 
 # ----- Variables -----
-client_test = 'stream'
+client_test = 'quick_look_processor'
 server_test = 'stream'
 redpitaya_print = False
 
@@ -63,7 +63,7 @@ except KeyboardInterrupt:
 except Exception as e:
     print(f"Unexpected error: {e}")
     print(traceback.print_exc())
-    sman.close_socket_server()
+    sman.close_socket_server() 
     sman.disconnect_ais()
 
 wait = True

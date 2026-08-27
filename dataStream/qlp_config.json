@@ -1,6 +1,6 @@
 {
     "range": {
-        "first_return": 5000,
+        "first_return": 250,
         "min_view": 0,
         "max_view": 40000
     }, 
@@ -11,8 +11,8 @@
     "plot": {
         "dynamic_range_dB": 45,
         "figsize": "12, 10",
-        "num_x_ticks": 19,
-        "num_y_ticks": 21
+        "num_x_ticks": 50,
+        "num_y_ticks": 6
     }
 
 }

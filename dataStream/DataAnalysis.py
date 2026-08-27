@@ -12,7 +12,7 @@ class DataAnalysis():
         self.dir = Path(__file__).parent
         self.filename_template = filename_template
         self.filepath_template = str((self.dir/'data'/filename_template/filename_template).resolve())
-        self.hdf5_filename = str((self.dir/'data'/f"{self.filename_template}.hdf5").resolve())
+        self.hdf5_filename = str((self.dir/'data'/self.filename_template/f"{self.filename_template}.hdf5").resolve())
 
         self._load_qlp_config()
         self._load_data_config()
