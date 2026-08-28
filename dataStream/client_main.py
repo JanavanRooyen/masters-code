@@ -66,4 +66,14 @@ except Exception as e:
     sman.close_socket_server() 
     sman.disconnect_ais()
 
+# f_control = '2026-08-28_155939'
+# d_control = DataAnalysis(f_control)
+# # d_control.hdf5_to_rd_plot()
+
+# f_exp = '2026-08-28_162053'
+# d_exp = DataAnalysis(f_exp)
+# # d_exp.hdf5_to_rd_plot()
+
+# d = d_exp
+
 wait = True

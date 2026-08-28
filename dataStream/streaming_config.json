@@ -14,7 +14,7 @@
         "output_amplitude": 0.95
     },
     "chirp": {  
-        "bandwidth": 2000000,
+        "bandwidth": 100000,
         "sweep_time": 0.000524,
         "derive_sweep_time": 0,
         "blind_range": 5000

@@ -8,11 +8,16 @@ import json
 
 class DataAnalysis():
 
-    def __init__(self, filename_template):
+    def __init__(self, filename_template, sub_dir = None):
         self.dir = Path(__file__).parent
         self.filename_template = filename_template
-        self.filepath_template = str((self.dir/'data'/filename_template/filename_template).resolve())
-        self.hdf5_filename = str((self.dir/'data'/self.filename_template/f"{self.filename_template}.hdf5").resolve())
+
+        if sub_dir is not None:
+            self.filepath_template = str((self.dir/'data'/sub_dir/filename_template/filename_template).resolve())
+            self.hdf5_filename = str((self.dir/'data'/sub_dir/self.filename_template/f"{self.filename_template}.hdf5").resolve())
+        else:
+            self.filepath_template = str((self.dir/'data'/filename_template/filename_template).resolve())
+            self.hdf5_filename = str((self.dir/'data'/self.filename_template/f"{self.filename_template}.hdf5").resolve())
 
         self._load_qlp_config()
         self._load_data_config()
