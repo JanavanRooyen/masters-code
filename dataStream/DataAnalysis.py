@@ -108,7 +108,7 @@ class DataAnalysis():
         pass
 
     def create_hd5f(self):
-        binary_files = [x for x in os.listdir((self.dir / 'data'/self.filename_template).resolve()) if 'bin' in x]
+        binary_files = [x for x in os.listdir(self.filepath_template[:-18]) if 'bin' in x]
 
         ch1_data = np.zeros(int(self.total_packets_sent*self.samples_in_ADC_half_buffer))
         ch2_data = np.zeros(int(self.total_packets_sent*self.samples_in_ADC_half_buffer))
