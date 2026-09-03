@@ -32,7 +32,7 @@ class Server():
         # self.enable_DMG()
         # self.enable_DMA()
         self.set_trigger_level()
-        self.config_DAC_output()
+        # self.config_DAC_output()
 
     def create_socket(self):
         '''
@@ -215,6 +215,7 @@ class Server():
         Parameters: None
         '''
 
+        self.config_DAC_output()
         rp.rp_GenOutEnableSync(True)
         rp.rp_GenSynchronise()
         print(">>> DMG started")
