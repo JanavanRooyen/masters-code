@@ -73,8 +73,10 @@ class StreamingManager():
         Parameters: None
         Returns:    None
         '''
-
+        # client.start_time
         cli = Client(self.config)
+        print(f"Streaming for {self.config.streaming_time} seconds, starting at {cli.start_time}")
+
         client_socket = self.connect_socket_client()
         client_socket.sendall(f"{server_test}\n".encode())
         cli.client(client_socket)
@@ -132,6 +134,9 @@ class StreamingManager():
         # thread setup
         stop_flag = threading.Event()
         plot_queue = queue.Queue()
+
+        print(f"Streaming for {self.config.streaming_time} seconds, starting at {cli.time}")
+
         stream_thread = threading.Thread(target=stream)
         process_thread = threading.Thread(target=process)
         stream_thread.start()
