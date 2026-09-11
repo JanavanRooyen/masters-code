@@ -135,7 +135,7 @@ class StreamingManager():
         stop_flag = threading.Event()
         plot_queue = queue.Queue()
 
-        print(f"Streaming for {self.config.streaming_time} seconds, starting at {cli.time}")
+        print(f"Streaming for {self.config.streaming_time} seconds, starting at {cli.time[0:2]}:{cli.time[2:4]}:{cli.time[4:6]}")
 
         stream_thread = threading.Thread(target=stream)
         process_thread = threading.Thread(target=process)
