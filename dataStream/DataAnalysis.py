@@ -285,14 +285,24 @@ class DataAnalysis():
         
     def gate_matrix(self, rd, range_axis, doppler_axis):
 
-        Nr_start = np.argmax(range_axis >= self.range_min_view)
-        Nr_end = np.argmax(range_axis >= self.range_max_view)
-        range_axis_gated = range_axis[Nr_start:Nr_end]
-        
-        Nd_start = np.argmax(doppler_axis >= self.doppler_min_view)
-        Nd_end = np.argmax(doppler_axis >= self.doppler_max_view)
-        doppler_axis_gated = doppler_axis[Nd_start:Nd_end]
+        if self.range_max_view > range_axis[-1] and not getattr(self, '_range_warned', False):
+            print(f"Warning: range max_view ({self.range_max_view/1e3:.0f} km) exceeds "
+              f"max range ({range_axis[-1]/1e3:.0f} km). Clipping.")
+            self._range_warned = True
 
+        Nr_start = np.searchsorted(range_axis, self.range_min_view, side='left')
+        Nr_end   = np.searchsorted(range_axis, self.range_max_view, side='left')
+        
+        Nd_start = np.searchsorted(doppler_axis, self.doppler_min_view, side='left')
+        Nd_end   = np.searchsorted(doppler_axis, self.doppler_max_view, side='left')
+
+        if Nr_end <= Nr_start or Nd_end <= Nd_start:
+            raise ValueError(f"Empty gate: range idx [{Nr_start}:{Nr_end}], "
+                         f"doppler idx [{Nd_start}:{Nd_end}]. Check qlp_config.json.")
+
+
+        range_axis_gated = range_axis[Nr_start:Nr_end]
+        doppler_axis_gated = doppler_axis[Nd_start:Nd_end]
         rd_rg = rd[Nd_start:Nd_end, Nr_start:Nr_end]
 
         return rd_rg, range_axis_gated, doppler_axis_gated
@@ -333,7 +343,7 @@ class DataAnalysis():
 
             x_tick_positions = np.linspace(0, len(range_ax), self.num_x_ticks, endpoint=False)
             ax.set_xticks(x_tick_positions)
-            ax.set_xticklabels([f"{(range_ax[int(x)]+self.range_res/2)/1000:.1f}" for x in x_tick_positions], rotation=45)
+            ax.set_xticklabels([f"{range_ax[int(x)]/1000:.1f}" for x in x_tick_positions], rotation=45)
 
             tick_positions = np.linspace(0, len(dopp_ax), self.num_y_ticks, endpoint=False)
             ax.set_yticks(tick_positions)

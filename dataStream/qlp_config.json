@@ -1,8 +1,8 @@
 {
     "range": {
-        "first_return": 20000,
+        "first_return": 0,
         "min_view": 0,
-        "max_view": 40000
+        "max_view": 50000
     }, 
     "doppler":  {
         "min_view": -1,
@@ -11,7 +11,7 @@
     "plot": {
         "dynamic_range_dB": 45,
         "figsize": "12, 10",
-        "num_x_ticks": 5,
+        "num_x_ticks": 34,
         "num_y_ticks": 6
     }
 
