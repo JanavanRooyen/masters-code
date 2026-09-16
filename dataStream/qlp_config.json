@@ -1,6 +1,6 @@
 {
     "range": {
-        "first_return": 0,
+        "first_return": 10000,
         "min_view": 0,
         "max_view": 50000
     }, 
