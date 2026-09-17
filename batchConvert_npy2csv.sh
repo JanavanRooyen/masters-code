@@ -15,9 +15,9 @@ filenames=(
 for filename in "${filenames[@]}"; do
   echo "Processing ${filename}..."
   python3 npy_to_csv.py \
-    -d "${dir}/${filename}_data.npy" \
-    -d "${dir}/${filename}_timeAxis.npy" \
-    -c adcVal \
-    -c time \
-    -s "/home/jana/masters/latex/thesis/figs/ch8/data/${filename}_rawSample.csv"
+    -d "${dir}/${filename}_rangeLine.npy" \
+    -d "${dir}/${filename}_freqAxis.npy" \
+    -c magnitude \
+    -c frequency \
+    -s "/home/jana/masters/latex/thesis/figs/ch8/data/${filename}_rangeLine.csv"
 done
