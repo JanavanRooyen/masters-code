@@ -90,7 +90,7 @@ class StreamConfig:
         if self.output_type == "chirp":
             # # ------- DAC (NEW) ---------
             # # ######## COMMENT ##########
-            # possible_sizes = 2**np.arange(16, 28)
+            # possible_sizes = 2**np.arange(14, 28)
 
             # ------- DAC (OLD) ---------
             # ######## COMMENT ##########
