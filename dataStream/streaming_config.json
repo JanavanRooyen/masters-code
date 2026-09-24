@@ -15,9 +15,7 @@
     },
     "chirp": {  
         "bandwidth": 100000,
-        "sweep_time": 0.000524,
-        "derive_sweep_time": 0,
-        "blind_range": 5000
+        "sweep_time": 0.000524
     },
     "socket": {
         "IP": "192.168.100.42",
