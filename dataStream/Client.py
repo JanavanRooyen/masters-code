@@ -56,9 +56,7 @@ class Client():
             },
             "chirp": {
                 "bandwidth": self.config.bandwidth,
-                "sweep_time": self.config.sweep_time,
-                "derive_sweep_time": self.config.derive_sweep_time,
-                "blind_range": self.config.blind_range
+                "sweep_time": self.config.sweep_time
             },
             "socket": {
                 "IP": self.config.hostIP,
