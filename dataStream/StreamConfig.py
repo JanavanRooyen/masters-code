@@ -70,10 +70,10 @@ class StreamConfig:
             #     raise ValueError("Sweep time is out of bounds (0.33ms to 62.5ms)")
 
     def _compute_streaming(self):
-        # # ------ Centre Frequency (NEW) -------
-        # # ######## COMMENT ##########
-        # if self.output_type == "chirp":
-        #     self.centre_frequency = (round(self.centre_frequency*self.sweep_time)) / self.sweep_time
+        # ------ Centre Frequency (NEW) -------
+        # ######## COMMENT ##########
+        if self.output_type == "chirp":
+            self.centre_frequency = (round(self.centre_frequency*self.sweep_time)) / self.sweep_time
 
         if self.chunk_time > self.streaming_time:
             print("Warning: Chunk time is longer than streaming time. Chunks will be set to streaming time.")
@@ -88,13 +88,13 @@ class StreamConfig:
 
     def _compute_memory(self):
         if self.output_type == "chirp":
-            # # ------- DAC (NEW) ---------
-            # # ######## COMMENT ##########
-            # possible_sizes = 2**np.arange(14, 28)
+            # ------- DAC (NEW) ---------
+            ######## COMMENT ##########
+            possible_sizes = 2**np.arange(14, 28)
 
             # ------- DAC (OLD) ---------
-            # ######## COMMENT ##########
-            possible_sizes = 2**np.arange(10, 17)
+            ######## COMMENT ##########
+            # possible_sizes = 2**np.arange(10, 17)
 
             # ------- Common for both -------
 

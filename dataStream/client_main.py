@@ -53,9 +53,9 @@ SERVER_TESTS = [
 
 # ----- Run Main -----
 try:
-    # sman.create_socket_server(verbose=redpitaya_print)
-    # main()
-    # sman.close_socket_server()
+    sman.create_socket_server(verbose=redpitaya_print)
+    main()
+    sman.close_socket_server()
     pass
 except KeyboardInterrupt:
     sman.close_socket_server()
