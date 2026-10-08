@@ -114,49 +114,99 @@ class Client():
 
     
 
+    # def client(self, client_socket: socket):
+    #     '''
+    #     Client software for data streaming.
+    #     Connects to socket, receives data and writes to the output file.
+        
+    #     Parameters: None
+    #     Returns:    None
+    #     '''
+        
+    #     # Initialise variables
+    #     num_of_ADC = sum(self.config.ADC_channel_status)   # streaming channels
+    #     written_bytes = 0                           # track bytes in open file
+    #     chunk_count = 0                             # chunk num for file name
+
+    #     # open file for writing
+    #     file = open(self.get_next_output_bin(chunk_count), 'wb')
+    #     # file.write(self.header.tobytes())
+
+    #     s = client_socket
+
+    #     print("Receiving data...")
+
+    #     # receive and write data
+    #     while True:
+            
+    #         # receive data
+    #         received_data = s.recv(self.config.bytes_in_ADC_buffer)
+
+    #         # detect closed connection from server
+    #         if not received_data:
+    #             print("Connection closed by server.")
+    #             file.close()
+    #             break
+
+    #         # write data
+    #         file.write(received_data)
+    #         written_bytes += len(received_data)
+
+    #         # roll to next file when chunk limit reached
+    #         if written_bytes > num_of_ADC*2*self.config.chunk_length:
+    #             file.close()
+    #             chunk_count += 1
+    #             written_bytes = 0
+    #             file = open(self.get_next_output_bin(chunk_count), 'wb')
+    #             # file.write(self.header.tobytes())
+
     def client(self, client_socket: socket):
         '''
         Client software for data streaming.
-        Connects to socket, receives data and writes to the output file.
-        
-        Parameters: None
-        Returns:    None
+        Receives data and writes it to chunked output files. Only whole server packets
+        (each an integer number of chirps) are written, so every file starts on a chirp boundary.
         '''
-        
-        # Initialise variables
-        num_of_ADC = sum(self.config.ADC_channel_status)   # streaming channels
-        written_bytes = 0                           # track bytes in open file
-        chunk_count = 0                             # chunk num for file name
 
-        # open file for writing
-        file = open(self.get_next_output_bin(chunk_count), 'wb')
-        # file.write(self.header.tobytes())
+        num_of_ADC = sum(self.config.ADC_channel_status)                      # streaming channels
+        packet_bytes = num_of_ADC * 2 * self.config.samples_in_ADC_half_buffer  # bytes per server packet
+        packets_per_file = int(np.ceil(num_of_ADC * 2 * self.config.chunk_length / packet_bytes))
+
+        chunk_count = 0
+        packets_in_file = 0
+        buf = bytearray()
+        file = None
 
         s = client_socket
-
         print("Receiving data...")
 
-        # receive and write data
         while True:
-            
-            # receive data
-            received_data = s.recv(self.config.bytes_in_ADC_buffer)
+            received_data = s.recv(65536)
 
             # detect closed connection from server
             if not received_data:
                 print("Connection closed by server.")
-                file.close()
+                if buf:
+                    print(f"Warning: discarding {len(buf)} trailing bytes (incomplete packet).")
                 break
 
-            # write data
-            file.write(received_data)
-            written_bytes += len(received_data)
+            buf += received_data
 
-            # roll to next file when chunk limit reached
-            if written_bytes > num_of_ADC*2*self.config.chunk_length:
-                file.close()
-                chunk_count += 1
-                written_bytes = 0
-                file = open(self.get_next_output_bin(chunk_count), 'wb')
-                # file.write(self.header.tobytes())
+            # write whole packets only
+            while len(buf) >= packet_bytes:
+                if file is None:
+                    file = open(self.get_next_output_bin(chunk_count), 'wb')
+
+                file.write(buf[:packet_bytes])
+                del buf[:packet_bytes]
+                packets_in_file += 1
+
+                # roll to next file on a packet (= chirp) boundary
+                if packets_in_file == packets_per_file:
+                    file.close()
+                    file = None
+                    chunk_count += 1
+                    packets_in_file = 0
+
+        if file is not None:
+            file.close()
         
