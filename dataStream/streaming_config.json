@@ -14,7 +14,7 @@
         "output_amplitude": 0.5
     },
     "chirp": {  
-        "bandwidth": 1000000,
+        "bandwidth": 100000,
         "sweep_time": 0.000524
     },
     "socket": {
