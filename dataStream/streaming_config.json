@@ -11,11 +11,11 @@
         "channel_state_1": 1,
         "channel_state_2": 0,
         "output_type": "chirp",
-        "centre_frequency": 24525000,
+        "centre_frequency": 16150000,
         "output_amplitude": 0.95
     },
     "chirp": {  
-        "bandwidth": 150000,
+        "bandwidth": 100000,
         "sweep_time": 0.000524
     },
     "socket": {
