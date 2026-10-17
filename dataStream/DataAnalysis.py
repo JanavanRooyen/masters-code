@@ -45,7 +45,7 @@ class DataAnalysis():
         # ────────────────────────────────────────────────────────────
         # ----- Plotting Parameters -----
         # ────────────────────────────────────────────────────────────
-        self.f_beat_axis = np.fft.rfftfreq(self.N_data, d=1.0/self.fs)
+        self.f_beat_axis = np.fft.rfftfreq(self.N_data*2, d=1.0/self.fs)
         self.range_axis = self.f_beat_axis * 3e8 / (2*self.chirp_rate)
         self.range_res = self.range_axis[1] - self.range_axis[0]
 
@@ -245,7 +245,7 @@ class DataAnalysis():
         sf_mat = np.resize(data, (N_slow, self.total_chirp_samples))
         sf_mat_rg = sf_mat[:, self.N_start:self.N_stop] # range gate
         
-        sb_mat = np.fft.rfft(sf_mat_rg*np.blackman(self.N_data), axis=1, n=self.N_data) #TODO if apply window, do *np.blackman(self.N_data) inside fft function (i.e. window in time domain)
+        sb_mat = np.fft.rfft(sf_mat_rg*np.blackman(self.N_data), axis=1, n=self.N_data*2) #TODO if apply window, do *np.blackman(self.N_data) inside fft function (i.e. window in time domain)
         doppBeat_mat = np.fft.fftshift(np.fft.fft(sb_mat, axis=0), axes=(0,))
     
         return sb_mat, doppBeat_mat
