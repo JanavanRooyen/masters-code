@@ -257,21 +257,48 @@ class Server():
         # Specify trigger source
         rp.rp_AcqSetTriggerSrc(trig_src)
 
+    # def define_chirp(self):
+    #     '''
+    #     Define the transmit chirp.
+    #     Chirp is stored in self.output_signal.
+
+    #     Parameters: None
+    #     Returns:
+    #     chirp (Numpy)  chirp array
+    #     '''
+
+    #     fstart = self.config.centre_frequency-self.config.bandwidth/2
+    #     chirp_rate = self.config.bandwidth/self.config.sweep_time
+    #     t = np.linspace(0, self.config.sweep_time, int(self.config.samples_in_DAC_buffer), endpoint=False, dtype=np.float32)
+    #     phase = 2*np.pi*(fstart*t + 0.5*chirp_rate*t**2)
+    #     self.output_signal = self.config.output_amplitude*np.sin(phase)
+    #     return self.output_signal
+
+
     def define_chirp(self):
         '''
         Define the transmit chirp.
-        Chirp is stored in self.output_signal.
-
-        Parameters: None
-        Returns:
-        chirp (Numpy)  chirp array
+        Phase is computed in float64 from the integer sample index and wrapped
+        to [0, 1) cycles before sin(); cast to float32 only for the DAC write.
+        StreamConfig guarantees sweep_time = N*dec_DAC/125e6 and fc*T = integer.
         '''
+        fs_dac = 125e6 / self.config.dec_DAC
+        N = int(self.config.samples_in_DAC_buffer)
+        T = N / fs_dac
+        fstart = self.config.centre_frequency - self.config.bandwidth/2
+        k = self.config.bandwidth / T                       # chirp rate (Hz/s)
 
-        fstart = self.config.centre_frequency-self.config.bandwidth/2
-        chirp_rate = self.config.bandwidth/self.config.sweep_time
-        t = np.linspace(0, self.config.sweep_time, int(self.config.samples_in_DAC_buffer), endpoint=False, dtype=np.float32)
-        phase = 2*np.pi*(fstart*t + 0.5*chirp_rate*t**2)
-        self.output_signal = self.config.output_amplitude*np.sin(phase)
+        n = np.arange(N, dtype=np.float64)
+        cycles = (fstart/fs_dac)*n + (k/(2*fs_dac**2))*n**2  # phase in cycles
+        cycles -= np.floor(cycles)                           # wrap before scaling
+
+        # sanity check: phase at n = N must close to an integer number of cycles
+        end = (fstart/fs_dac)*N + (k/(2*fs_dac**2))*N**2
+        if abs(end - round(end)) > 1e-6:
+            print(f">>> Warning: chirp not phase-continuous ({end % 1:.3e} cycles)")
+
+        self.output_signal = (self.config.output_amplitude
+                            * np.sin(2*np.pi*cycles)).astype(np.float32)
         return self.output_signal
     
     def define_tone(self):
