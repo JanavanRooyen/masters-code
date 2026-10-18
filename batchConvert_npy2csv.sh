@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-dir="tests/radarRange"
+dir="dataStream/data/report_visualisations"
 
 filenames=(
-	16pt15MHZ
-	24pt525MHZ
+	dB\
+	dBc
 )
 
 for filename in "${filenames[@]}"; do
   echo "Processing ${filename}..."
   python3 npy_to_csv.py \
-    -d "${dir}/SNRvRange_oneWayField_${filename}.npy" \
-    -d "${dir}/SNRvRange_oneWayField_${filename}_rangeKM.npy" \
-    -c fieldStrength \
-    -c range \
-    -s "/home/jana/masters/latex/thesis/figs/ch6/data/oneWayField_${filename}.csv"
+    -d "${dir}/integration_noFilt_180s_rangeLine_${filename}.npy" \
+    -d "${dir}/integration_noFilt_180s_rangeLine_${filename}_freq.npy" \
+    -c dB \
+    -c freq \
+    -s "/home/jana/masters/latex/thesis/figs/ch8/data/integration_noFilt_180s_rangeLine_${filename}.csv"
 done

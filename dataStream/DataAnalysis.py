@@ -45,7 +45,7 @@ class DataAnalysis():
         # ────────────────────────────────────────────────────────────
         # ----- Plotting Parameters -----
         # ────────────────────────────────────────────────────────────
-        self.f_beat_axis = np.fft.rfftfreq(self.N_data, d=1.0/self.fs)
+        self.f_beat_axis = np.fft.rfftfreq(self.N_data*self.zero_pad_factor, d=1.0/self.fs)
         self.range_axis = self.f_beat_axis * 3e8 / (2*self.chirp_rate)
         self.range_res = self.range_axis[1] - self.range_axis[0]
 
@@ -100,6 +100,8 @@ class DataAnalysis():
         self.plot_figsize = [int(x) for x in v['plot']['figsize'].replace(" ", "").split(",")]
         self.num_x_ticks = v['plot']['num_x_ticks']
         self.num_y_ticks = v['plot']['num_y_ticks']
+
+        self.zero_pad_factor = v['fft']['zero_pad_factor']
 
     def get_time_axis(self):
         pass
@@ -236,19 +238,24 @@ class DataAnalysis():
     # Range Doppler Maps
     ###############################
 
-    def data_to_rd(self, data):
+    def data_to_rd(self, data, dwell=None):
         '''
         convert np array to range doppler map
         '''
-        N_slow = np.size(data)//self.total_chirp_samples
+        if dwell is None or (dwell//self.sweep_time*self.total_chirp_samples) > len(data):
+            N_slow = np.size(data)//self.total_chirp_samples
+        else:
+            N_slow = int(dwell//self.sweep_time)
+            data = data[:np.min([N_slow*self.total_chirp_samples, len(data)])]
 
         sf_mat = np.resize(data, (N_slow, self.total_chirp_samples))
         sf_mat_rg = sf_mat[:, self.N_start:self.N_stop] # range gate
         
-        sb_mat = np.fft.rfft(sf_mat_rg*np.blackman(self.N_data), axis=1, n=self.N_data) #TODO if apply window, do *np.blackman(self.N_data) inside fft function (i.e. window in time domain)
+        sb_mat = np.fft.rfft(sf_mat_rg*np.blackman(self.N_data), axis=1, n=self.N_data*self.zero_pad_factor) #TODO if apply window, do *np.blackman(self.N_data) inside fft function (i.e. window in time domain)
         doppBeat_mat = np.fft.fftshift(np.fft.fft(sb_mat, axis=0), axes=(0,))
     
         return sb_mat, doppBeat_mat
+
 
     def bin_to_rd(self, file_counter, ch=0):
 
@@ -263,7 +270,7 @@ class DataAnalysis():
     
         return sb_mat, doppBeat_mat
 
-    def hdf5_to_rd(self, ch=0):
+    def hdf5_to_rd(self, ch=0, dwell=None):
 
         if ch==0:
             data, _ = self.read_hdf5()
@@ -272,7 +279,7 @@ class DataAnalysis():
         
         # data = data.astype(np.float32)
 
-        sb_mat, doppBeat_mat = self.data_to_rd(data)
+        sb_mat, doppBeat_mat = self.data_to_rd(data, dwell=dwell)
     
         return sb_mat, doppBeat_mat
         
@@ -402,18 +409,5 @@ class DataAnalysis():
     # Quick Look Processor
     ###############################
 
-    def view_rd_existing_ax(self, ax, file_counter, ch=0, N_start=1):
-        N_end = len(self.range_axis) # maximum sample number for range gating
-        epsilon = 1e-10
-    
-        _, rd = self.bin_to_rd(file_counter, ch)
-        rd_rg = rd[:, N_start:N_end] # range gate to 50km
-        rd_dB = 20*np.log10(abs(rd_rg)+epsilon)
-        minVal = np.min(rd_dB)
-        maxVal = np.max(rd_dB)
-
-        im = ax.imshow(rd_dB, aspect='auto', vmin = minVal, vmax = maxVal)
-        cbar = plt.colorbar(im, ax=ax, label='dB', orientation = 'vertical')
-        plt.tight_layout()
-        plt.show()
+   
 
