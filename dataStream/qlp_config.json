@@ -13,6 +13,9 @@
         "figsize": "12, 10",
         "num_x_ticks": 34,
         "num_y_ticks": 6
+    },
+    "fft": {
+        "zero_pad_factor": 2
     }
 
 }

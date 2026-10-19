@@ -103,7 +103,7 @@ class StreamConfig:
             if required_size > possible_sizes[-1]:
                 self.samples_in_DAC_buffer = int(possible_sizes[-1])
             else:
-                self.samples_in_DAC_buffer = int(possible_sizes[np.argmax(possible_sizes>required_size)])
+                self.samples_in_DAC_buffer = int(possible_sizes[np.argmax(possible_sizes>=required_size)])
 
             self.bytes_in_DAC_buffer = int(self.samples_in_DAC_buffer*2)
             
