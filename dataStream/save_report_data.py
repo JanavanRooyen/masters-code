@@ -139,10 +139,10 @@ def source_tag(source: str, dwell) -> str:
 # =============================================================================
 # RUN CONFIG  (used when running from VS Code / with no terminal arguments)
 # =============================================================================
-DATASET = 'repeatability_coldSystem'
-OUTPUTS = ['raw']        # any of: 'raw', 'range_dB', 'range_dBc', 'rd'
-RANGE_SOURCE = 'chirp'        # 'chirp' (single chirp) or 'zeroDopp' (rd_mat zero-Doppler row)
-DWELL = None                  # dwell passed to hdf5_to_rd; None = default
+DATASET = 'integration_allFilt_fixedChirp_180s'
+OUTPUTS = ['range_dB']        # any of: 'raw', 'range_dB', 'range_dBc', 'rd'
+RANGE_SOURCE = 'zeroDopp'        # 'chirp' (single chirp) or 'zeroDopp' (rd_mat zero-Doppler row)
+DWELL = 1                  # dwell passed to hdf5_to_rd; None = default
 DBC_REF_FREQ = 4700           # beat frequency [Hz] used as 0 dBc reference
 RAW_SAMPLES = 2000             # number of raw samples to save
 ZEROPAD = 2                   # zero-pad factor, used in filenames only
