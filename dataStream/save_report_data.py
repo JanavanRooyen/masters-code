@@ -10,6 +10,8 @@ Terminal: any argument you pass overrides the RUN CONFIG value, e.g.
     python3 save_report_data.py --list
     python3 save_report_data.py -d integration_noFilt_180s -o range_dB
     python3 save_report_data.py -d integration_allFilt_30s -o range_dB range_dBc --source zeroDopp --dwell 30
+    python3 save_report_data.py -d integration_allFilt_15s_24Hz -o range_dBFS --source zeroDopp --dwell 1
+    python3 save_report_data.py -d integration_noFilt_180s -o range_dB range_dBFS --source chirp --chirp-index 100
     python3 save_report_data.py -d integration_noFilt_180s -o range_dB --zero-pad 4 --first-return 5000
     python3 save_report_data.py -d loopBack_distance_3pt7 -o raw --name raw=loopback_raw_samples
     python3 save_report_data.py -d integration_noFilt_180s -o range_dB --csv-dir ./tmp_csv
@@ -19,11 +21,12 @@ OUTPUT TYPES
     raw        first N raw ADC samples of the first bin file
     range_dB   range line in dB
     range_dBc  range line in dBc (normalised to the value at DBC_REF_FREQ)
+    range_dBFS range line in dBFS (relative to a full-scale sinusoid, see to_dBFS)
     rd         range-Doppler map plot saved as .svg
 
-RANGE SOURCE (for range_dB / range_dBc)
----------------------------------------
-    chirp      single chirp:   sb_mat[0]
+RANGE SOURCE (for range_dB / range_dBc / range_dBFS)
+----------------------------------------------------
+    chirp      single chirp:   sb_mat[CHIRP_INDEX]
     zeroDopp   range-Doppler:  rd_mat[N_rows // 2]  (zero-Doppler row)
 
 FILENAME LABELS
@@ -97,12 +100,12 @@ DATASETS = {
     'integration_allFilt_180s_preMount':  Dataset('2026-10-13_134826'),
 
     # --- Misc ---
-    'integration_allFilt_fixedChirp_180s': Dataset('2026-10-17_150517'),
     'integration_allFilt_15s_24Hz':       Dataset('2026-10-15_104327'),
     'terminated_adc_180s':                Dataset('2026-10-16_160927'),
 }
 
-OUTPUT_TYPES = ('raw', 'range_dB', 'range_dBc', 'rd')
+OUTPUT_TYPES = ('raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd')
+RANGE_OUTPUTS = ('range_dB', 'range_dBc', 'range_dBFS')   # outputs that need the range line
 RANGE_SOURCES = ('chirp', 'zeroDopp')
 
 
@@ -121,8 +124,11 @@ FILENAME_TEMPLATES = {
     'raw':       '{dataset}_raw',
     'range_dB':  '{dataset}_rangeLine_{source}_zeroPad{zeroPad}_firstReturn{firstReturn}_dB',
     'range_dBc': '{dataset}_rangeLine_{source}_zeroPad{zeroPad}_firstReturn{firstReturn}_dBc',
+    'range_dBFS': '{dataset}_rangeLine_{source}_zeroPad{zeroPad}_firstReturn{firstReturn}_dBFS',
     'rd':        '{dataset}_rdMap',
 }
+
+
 def source_tag(source: str, dwell) -> str:
     """Filename tag for the range-line source."""
     if source == 'chirp':
@@ -139,12 +145,14 @@ def source_tag(source: str, dwell) -> str:
 # =============================================================================
 # RUN CONFIG  (used when running from VS Code / with no terminal arguments)
 # =============================================================================
-DATASET = 'integration_allFilt_fixedChirp_180s'
-OUTPUTS = ['range_dB']        # any of: 'raw', 'range_dB', 'range_dBc', 'rd'
-RANGE_SOURCE = 'zeroDopp'        # 'chirp' (single chirp) or 'zeroDopp' (rd_mat zero-Doppler row)
-DWELL = 1                  # dwell passed to hdf5_to_rd; None = default
+DATASET = 'integration_noFilt_180s'
+OUTPUTS = ['range_dBFS']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
+RANGE_SOURCE = 'zeroDopp'     # 'chirp' (single chirp) or 'zeroDopp' (rd_mat zero-Doppler row)
+CHIRP_INDEX = 0             # which chirp (row of sb_mat) to use when RANGE_SOURCE = 'chirp'
+DWELL = None                     # dwell passed to hdf5_to_rd; None = default
 DBC_REF_FREQ = 4700           # beat frequency [Hz] used as 0 dBc reference
-RAW_SAMPLES = 2000             # number of raw samples to save
+ADC_FULL_SCALE = 2**13        # full-scale ADC amplitude in counts (14-bit signed), used for dBFS
+RAW_SAMPLES = 2000            # number of raw samples to save
 ZEROPAD = 2                   # zero-pad factor, used in filenames only
 FSTRET = 5000                 # first-return value, used in filenames only
 FILENAMES = {}                # exact names override the templates, e.g. {'range_dB': 'my_range_line'}
@@ -197,21 +205,31 @@ def save_xy(stem: str, x_name: str, x, y_name: str, y, npy_dir: Path, csv_dir: P
 # =============================================================================
 # COMPUTE
 # =============================================================================
-def compute_range_line(d: DataAnalysis, source: str = 'chirp', dwell=None):
-    """Return (beat frequency axis, range line in dB)."""
+def compute_range_line(d: DataAnalysis, source: str = 'chirp', dwell=None, chirp_index: int = CHIRP_INDEX):
+    """
+    Return (beat frequency axis, range line in dB, N_integrated).
+
+    N_integrated is the number of chirps coherently summed into the line:
+    1 for a single chirp, the number of slow-time rows for the zero-Doppler row.
+    """
     sb_mat, rd_mat = d.hdf5_to_rd(dwell=dwell)
+    N_slow = np.shape(sb_mat)[0]
 
     if source == 'chirp':
-        line = sb_mat[100][:]
+        if not 0 <= chirp_index < N_slow:
+            raise IndexError(f"chirp_index {chirp_index} is out of range: this dwell has {N_slow} chirps (0..{N_slow - 1}).")
+        line = sb_mat[chirp_index][:]
+        N_integrated = 1
     elif source == 'zeroDopp':
         r = np.shape(rd_mat)[0] // 2
         line = rd_mat[r][:]
+        N_integrated = N_slow
     else:
         raise ValueError(f"source must be one of {RANGE_SOURCES}, got '{source}'")
 
     y_dB = 20 * np.log10(np.abs(line) + 1e-10)
     del sb_mat, rd_mat
-    return d.f_beat_axis, y_dB
+    return d.f_beat_axis, y_dB, N_integrated
 
 
 def to_dBc(f, y_dB, ref_freq: float):
@@ -220,6 +238,19 @@ def to_dBc(f, y_dB, ref_freq: float):
         raise ValueError(f"Reference frequency {ref_freq} Hz is beyond the frequency axis (max {f.max():.1f} Hz).")
     ref_idx = np.argmax(f >= ref_freq)
     return y_dB - y_dB[ref_idx]
+
+
+def to_dBFS(y_dB, N_integrated: int, N_data: int, full_scale: float = ADC_FULL_SCALE):
+    """
+    Reference a dB range line to dBFS.
+
+    0 dBFS = peak FFT magnitude of a full-scale sinusoid:
+        full_scale * sum(blackman(N_data)) / 2 * N_integrated
+    N_data is the number of real samples per chirp (before zero-padding),
+    N_integrated the number of chirps coherently summed (1 for a single chirp).
+    """
+    ref = 20 * np.log10(full_scale * np.blackman(N_data).sum() / 2 * N_integrated)
+    return y_dB - ref
 
 
 # =============================================================================
@@ -236,6 +267,11 @@ def save_range_dB(f, y_dB, stem: str, npy_dir: Path, csv_dir: Path):
 
 def save_range_dBc(f, y_dB, stem: str, npy_dir: Path, csv_dir: Path, ref_freq: float = DBC_REF_FREQ):
     save_xy(stem, 'freq', f, 'dBc', to_dBc(f, y_dB, ref_freq), npy_dir, csv_dir)
+
+
+def save_range_dBFS(f, y_dB, stem: str, npy_dir: Path, csv_dir: Path,
+                    N_integrated: int, N_data: int, full_scale: float = ADC_FULL_SCALE):
+    save_xy(stem, 'freq', f, 'dBFS', to_dBFS(y_dB, N_integrated, N_data, full_scale), npy_dir, csv_dir)
 
 
 def save_rd_map(d: DataAnalysis, stem: str, npy_dir: Path):
@@ -259,7 +295,9 @@ def main(dataset: str = DATASET,
          dbc_ref_freq: float = DBC_REF_FREQ,
          raw_samples: int = RAW_SAMPLES,
          zero_pad=ZEROPAD,
-         first_return=FSTRET):
+         first_return=FSTRET,
+         chirp_index: int = CHIRP_INDEX,
+         adc_full_scale: float = ADC_FULL_SCALE):
 
     if source not in RANGE_SOURCES:
         raise ValueError(f"source must be one of {RANGE_SOURCES}, got '{source}'")
@@ -273,7 +311,8 @@ def main(dataset: str = DATASET,
     if bad:
         raise ValueError(f"Unknown output type(s) {bad}. Choose from {OUTPUT_TYPES}.")
 
-    print(f"Dataset: {dataset}  |  outputs: {list(outputs)}  |  source: {source}  |  dwell: {dwell}")
+    chirp_info = f" (index {chirp_index})" if source == 'chirp' else ''
+    print(f"Dataset: {dataset}  |  outputs: {list(outputs)}  |  source: {source}{chirp_info}  |  dwell: {dwell}")
     d = load_dataset(dataset)
 
     def stem(output):
@@ -283,15 +322,19 @@ def main(dataset: str = DATASET,
         print("Saving raw")
         save_raw(d, stem('raw'), npy_dir, csv_dir, raw_samples)
 
-    # Compute the range line once and reuse it for both dB and dBc
-    if 'range_dB' in outputs or 'range_dBc' in outputs:
-        f, y_dB = compute_range_line(d, source=source, dwell=dwell)
+    # Compute the range line once and reuse it for dB, dBc and dBFS
+    if any(o in outputs for o in RANGE_OUTPUTS):
+        f, y_dB, N_integrated = compute_range_line(d, source=source, dwell=dwell, chirp_index=chirp_index)
         if 'range_dB' in outputs:
             print("Saving range_dB")
             save_range_dB(f, y_dB, stem('range_dB'), npy_dir, csv_dir)
         if 'range_dBc' in outputs:
             print("Saving range_dBc")
             save_range_dBc(f, y_dB, stem('range_dBc'), npy_dir, csv_dir, dbc_ref_freq)
+        if 'range_dBFS' in outputs:
+            print("Saving range_dBFS")
+            save_range_dBFS(f, y_dB, stem('range_dBFS'), npy_dir, csv_dir,
+                            N_integrated=N_integrated, N_data=d.N_data, full_scale=adc_full_scale)
 
     if 'rd' in outputs:
         print("Saving rd map")
@@ -332,6 +375,7 @@ def parse_args(argv=None):
     p.add_argument('-o', '--outputs', nargs='+', default=OUTPUTS, choices=OUTPUT_TYPES, help="what to save")
     p.add_argument('-s', '--source', default=RANGE_SOURCE, choices=RANGE_SOURCES,
                    help="range line from a single chirp or the rd_mat zero-Doppler row")
+    p.add_argument('--chirp-index', type=int, default=CHIRP_INDEX, help="chirp (sb_mat row) used when --source chirp")
     p.add_argument('--dwell', type=_parse_number, default=DWELL, help="dwell passed to hdf5_to_rd ('none' for default)")
     p.add_argument('--zero-pad', type=_parse_number, default=ZEROPAD, help="zero-pad factor used in filenames")
     p.add_argument('--first-return', type=_parse_number, default=FSTRET, help="first-return value used in filenames")
@@ -340,6 +384,7 @@ def parse_args(argv=None):
     p.add_argument('--npy-dir', type=Path, default=NPY_DIR)
     p.add_argument('--csv-dir', type=Path, default=CSV_DIR)
     p.add_argument('--ref-freq', type=float, default=DBC_REF_FREQ, help="0 dBc reference frequency [Hz]")
+    p.add_argument('--adc-full-scale', type=float, default=ADC_FULL_SCALE, help="full-scale ADC amplitude [counts] for dBFS")
     p.add_argument('--raw-samples', type=int, default=RAW_SAMPLES)
     p.add_argument('--list', action='store_true', help="list available datasets and exit")
     return p.parse_args(argv)
@@ -365,4 +410,6 @@ if __name__ == '__main__':
         raw_samples=args.raw_samples,
         zero_pad=args.zero_pad,
         first_return=args.first_return,
+        chirp_index=args.chirp_index,
+        adc_full_scale=args.adc_full_scale,
     )
