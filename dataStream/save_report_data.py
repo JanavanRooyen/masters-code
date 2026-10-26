@@ -145,8 +145,8 @@ def source_tag(source: str, dwell) -> str:
 # =============================================================================
 # RUN CONFIG  (used when running from VS Code / with no terminal arguments)
 # =============================================================================
-DATASET = 'integration_noFilt_180s'
-OUTPUTS = ['range_dBFS']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
+DATASET = 'integration_allFilt_fixedChirp_180s'
+OUTPUTS = ['range_dBc']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
 RANGE_SOURCE = 'zeroDopp'     # 'chirp' (single chirp) or 'zeroDopp' (rd_mat zero-Doppler row)
 CHIRP_INDEX = 0             # which chirp (row of sb_mat) to use when RANGE_SOURCE = 'chirp'
 DWELL = None                     # dwell passed to hdf5_to_rd; None = default
@@ -155,7 +155,7 @@ ADC_FULL_SCALE = 2**13        # full-scale ADC amplitude in counts (14-bit signe
 RAW_SAMPLES = 2000            # number of raw samples to save
 ZEROPAD = 2                   # zero-pad factor, used in filenames only
 FSTRET = 5000                 # first-return value, used in filenames only
-FILENAMES = {}                # exact names override the templates, e.g. {'range_dB': 'my_range_line'}
+FILENAMES = {'range_dBc': f'{DATASET}_rangeLine_{RANGE_SOURCE}_zeroPad{ZEROPAD}_firstReturn{FSTRET}_taylor_dBc'}                # exact names override the templates, e.g. {'range_dB': 'my_range_line'}
 
 
 # =============================================================================
