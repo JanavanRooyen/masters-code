@@ -8,10 +8,10 @@
     "DAC": {
         
         "dac_decimation": 1,
-        "channel_state_1": 0,
-        "channel_state_2": 1,
-        "output_type": "tone",
-        "centre_frequency": 4700,
+        "channel_state_1": 1,
+        "channel_state_2": 0,
+        "output_type": "chirp",
+        "centre_frequency": 16150000,
         "output_amplitude": 0.95
     },
     "chirp": {  
@@ -26,10 +26,10 @@
         "ADC_buffer_size_bytes": 2048
     },
     "file_manager": {
-        "chunk_time_seconds": 180
+        "chunk_time_seconds": 5
     },
     "streaming": {
-        "streaming_time_seconds": 180
+        "streaming_time_seconds": 15
     },
     "ais":{
         "IP": "192.168.100.43",

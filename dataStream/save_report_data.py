@@ -55,7 +55,7 @@ from DataAnalysis import DataAnalysis
 # DIRECTORIES  (change these to move where things are saved)
 # =============================================================================
 NPY_DIR = Path('dataStream/data/report_visualisations')   # .npy and .svg files
-CSV_DIR = Path('/home/jana/masters/latex/thesis/figs/ch8/data')  # .csv files for LaTeX
+CSV_DIR = Path('dataStream/data/report_visualisations')  # .csv files for LaTeX
 NPY_TO_CSV_SCRIPT = Path('npy_to_csv.py')
 
 
@@ -93,11 +93,20 @@ DATASETS = {
     'integration_allFilt_180s':           Dataset('2026-10-15_094954'),
 
     'integration_allFilt_fixedChirp_180s' : Dataset('2026-10-17_150517'),
+    
 
     # --- Integration, all filters, before mounting ---
     'integration_allFilt_15s_preMount':   Dataset('2026-10-13_134704'),
     'integration_allFilt_30s_preMount':   Dataset('2026-10-13_134736'),
     'integration_allFilt_180s_preMount':  Dataset('2026-10-13_134826'),
+
+    # --- dBFS attempts ---
+    'dBFS_allFilt_6dB' : Dataset('2026-10-26_150823', 'dBFS'),
+    'dBFS_allFilt_7dB'  : Dataset('2026-10-26_144955', 'dBFS'),
+    'dBFS_allFilt_3dB'  : Dataset('2026-10-26_151850', 'dBFS'),
+    'dBFS_allFilt_3dB_180s' : Dataset('2026-10-26_152722', 'dBFS'),
+    'dBFS_allFilt_6dB_180s' : Dataset('2026-10-26_154151', 'dBFS'),
+    'dBFS_allFilt_7dB_180s' :   Dataset('2026-10-26_155541', 'dBFS'),
 
     # --- Misc ---
     'integration_allFilt_15s_24Hz':       Dataset('2026-10-15_104327'),
@@ -145,9 +154,9 @@ def source_tag(source: str, dwell) -> str:
 # =============================================================================
 # RUN CONFIG  (used when running from VS Code / with no terminal arguments)
 # =============================================================================
-DATASET = 'integration_allFilt_fixedChirp_180s'
-OUTPUTS = ['range_dBc']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
-RANGE_SOURCE = 'zeroDopp'     # 'chirp' (single chirp) or 'zeroDopp' (rd_mat zero-Doppler row)
+DATASET = 'dBFS_allFilt_7dB_180s'
+OUTPUTS = ['range_dBFS']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
+RANGE_SOURCE = 'chirp'     # 'chirp' (single chirp) or 'zeroDopp' (rd_mat zero-Doppler row)
 CHIRP_INDEX = 0             # which chirp (row of sb_mat) to use when RANGE_SOURCE = 'chirp'
 DWELL = None                     # dwell passed to hdf5_to_rd; None = default
 DBC_REF_FREQ = 4700           # beat frequency [Hz] used as 0 dBc reference
@@ -155,7 +164,7 @@ ADC_FULL_SCALE = 2**13        # full-scale ADC amplitude in counts (14-bit signe
 RAW_SAMPLES = 2000            # number of raw samples to save
 ZEROPAD = 2                   # zero-pad factor, used in filenames only
 FSTRET = 5000                 # first-return value, used in filenames only
-FILENAMES = {'range_dBc': f'{DATASET}_rangeLine_{RANGE_SOURCE}_zeroPad{ZEROPAD}_firstReturn{FSTRET}_taylor_dBc'}                # exact names override the templates, e.g. {'range_dB': 'my_range_line'}
+FILENAMES = {}                # exact names override the templates, e.g. {'range_dB': 'my_range_line'}
 
 
 # =============================================================================
