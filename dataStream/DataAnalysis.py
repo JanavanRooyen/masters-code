@@ -252,7 +252,7 @@ class DataAnalysis():
         sf_mat = np.resize(data, (N_slow, self.total_chirp_samples))
         sf_mat_rg = sf_mat[:, self.N_start:self.N_stop] # range gate
 
-        w = scipy.signal.windows.taylor(self.N_data, nbar=11, sll=55)
+        w = np.blackman(self.N_data)
         sb_mat = np.fft.rfft((sf_mat_rg - np.mean(sf_mat_rg))*w, axis=1, n=self.N_data*self.zero_pad_factor) #TODO if apply window, do *np.blackman(self.N_data) inside fft function (i.e. window in time domain)
         doppBeat_mat = np.fft.fftshift(np.fft.fft(sb_mat, axis=0), axes=(0,))
     
