@@ -26,10 +26,10 @@
         "ADC_buffer_size_bytes": 2048
     },
     "file_manager": {
-        "chunk_time_seconds": 5
+        "chunk_time_seconds": 180
     },
     "streaming": {
-        "streaming_time_seconds": 15
+        "streaming_time_seconds": 180
     },
     "ais":{
         "IP": "192.168.100.43",

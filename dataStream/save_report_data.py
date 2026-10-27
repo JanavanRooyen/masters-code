@@ -55,7 +55,7 @@ from DataAnalysis import DataAnalysis
 # DIRECTORIES  (change these to move where things are saved)
 # =============================================================================
 NPY_DIR = Path('dataStream/data/report_visualisations')   # .npy and .svg files
-CSV_DIR = Path('dataStream/data/report_visualisations')  # .csv files for LaTeX
+CSV_DIR = Path('dataStream/data/varyToneLevel')  # .csv files for LaTeX
 NPY_TO_CSV_SCRIPT = Path('npy_to_csv.py')
 
 
@@ -93,6 +93,12 @@ DATASETS = {
     'integration_allFilt_180s':           Dataset('2026-10-15_094954'),
 
     'integration_allFilt_fixedChirp_180s' : Dataset('2026-10-17_150517'),
+
+    # --- RD Map Data ---
+    'rdMap_16_180s_sessA':                Dataset('2026-10-17_150517', 'rdMap'), # same as integration_allFilt_fixedChirp_180s
+
+    'rdMap_16_180s_sessB':                Dataset('2026-10-27_143710', 'rdMap'),
+    'rdMap_24_180s_sessB':                Dataset('2026-10-27_143300', 'rdMap'),
     
 
     # --- Integration, all filters, before mounting ---
@@ -100,17 +106,23 @@ DATASETS = {
     'integration_allFilt_30s_preMount':   Dataset('2026-10-13_134736'),
     'integration_allFilt_180s_preMount':  Dataset('2026-10-13_134826'),
 
-    # --- dBFS attempts ---
-    'dBFS_allFilt_6dB' : Dataset('2026-10-26_150823', 'dBFS'),
-    'dBFS_allFilt_7dB'  : Dataset('2026-10-26_144955', 'dBFS'),
-    'dBFS_allFilt_3dB'  : Dataset('2026-10-26_151850', 'dBFS'),
-    'dBFS_allFilt_3dB_180s' : Dataset('2026-10-26_152722', 'dBFS'),
-    'dBFS_allFilt_6dB_180s' : Dataset('2026-10-26_154151', 'dBFS'),
-    'dBFS_allFilt_7dB_180s' :   Dataset('2026-10-26_155541', 'dBFS'),
+    # --- examples of slight change in profile due slight changes in converter gain
+    'control_1'   :                         Dataset('2026-10-27_120901', 'dBFS'), # adjusted converter data until it closely resembled integration_allFilt_fixedChirp_180s
+    'minRxGain' :                           Dataset('2026-10-27_122833', 'dBFS'), 
+    'moreRxGain' :                          Dataset('2026-10-27_123631', 'dBFS'),
+    'control_2':                            Dataset('2026-10-27_125237', 'dBFS'), # adjusted to get close to integration_allFilt_fixedChirp_180s again
+
+    # --- Vary Tone Level ---
+    'varyTone_control':                     Dataset('2026-10-27_125237', 'dBFS'),
+    'varyTone_3dB'      :                   Dataset('2026-10-27_161258', 'dBFS'),
+    'varyTone_10dB'     :                   Dataset('2026-10-27_130944', 'dBFS'),
+    'varyTone_20dB'     :                   Dataset('2026-10-27_132550', 'dBFS'),
+    'varyTone_30dB'     :                   Dataset('2026-10-27_132031', 'dBFS'),
+
 
     # --- Misc ---
-    'integration_allFilt_15s_24Hz':       Dataset('2026-10-15_104327'),
-    'terminated_adc_180s':                Dataset('2026-10-16_160927'),
+    'integration_allFilt_15s_24Hz':         Dataset('2026-10-15_104327'),
+    'terminated_adc_180s':                  Dataset('2026-10-16_160927'),
 }
 
 OUTPUT_TYPES = ('raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd')
@@ -154,9 +166,9 @@ def source_tag(source: str, dwell) -> str:
 # =============================================================================
 # RUN CONFIG  (used when running from VS Code / with no terminal arguments)
 # =============================================================================
-DATASET = 'dBFS_allFilt_7dB_180s'
+DATASET = 'varyTone_3dB'
 OUTPUTS = ['range_dBFS']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
-RANGE_SOURCE = 'chirp'     # 'chirp' (single chirp) or 'zeroDopp' (rd_mat zero-Doppler row)
+RANGE_SOURCE = 'zeroDopp'     # 'chirp' (single chirp) or 'zeroDopp' (rd_mat zero-Doppler row)
 CHIRP_INDEX = 0             # which chirp (row of sb_mat) to use when RANGE_SOURCE = 'chirp'
 DWELL = None                     # dwell passed to hdf5_to_rd; None = default
 DBC_REF_FREQ = 4700           # beat frequency [Hz] used as 0 dBc reference
