@@ -111,14 +111,27 @@ DATASETS = {
     'minRxGain' :                           Dataset('2026-10-27_122833', 'dBFS'), 
     'moreRxGain' :                          Dataset('2026-10-27_123631', 'dBFS'),
     'control_2':                            Dataset('2026-10-27_125237', 'dBFS'), # adjusted to get close to integration_allFilt_fixedChirp_180s again
+    'moreTxGain' :                          Dataset('2026-10-28_091010', 'dBFS'),
 
     # --- Vary Tone Level ---
+    # used control_2 (Dataset('2026-10-27_125237', 'dBFS')), but noise from converter was too close to my hardware's noise floor, and so it was rising up with integration in control and 3dB attenuation 
     'varyTone_control':                     Dataset('2026-10-27_125237', 'dBFS'),
     'varyTone_3dB'      :                   Dataset('2026-10-27_161258', 'dBFS'),
     'varyTone_10dB'     :                   Dataset('2026-10-27_130944', 'dBFS'),
     'varyTone_20dB'     :                   Dataset('2026-10-27_132550', 'dBFS'),
     'varyTone_30dB'     :                   Dataset('2026-10-27_132031', 'dBFS'),
 
+    # --- Vary Tone Level, adjusted TX to not hit converter noise floor ---
+    'varyTone_control_moreTxGain':          Dataset('2026-10-28_091010', 'dBFS'),
+    'varyTone_3dB_moreTxGain':          Dataset('2026-10-28_102411', 'dBFS'),
+    'varyTone_10dB_moreTxGain':          Dataset('2026-10-28_102819', 'dBFS'),
+    'varyTone_20dB_moreTxGain':          Dataset('2026-10-28_104420', 'dBFS'),
+    'varyTone_30dB_moreTxGain':          Dataset('2026-10-28_103857', 'dBFS'),
+
+    'varyTone_20dB_moreTxGain_200s':     Dataset('2026-10-28_111916', 'dBFS'),
+    'varyTone_10dB_moreTxGain_200s':    Dataset('2026-10-28_112542', 'dBFS'),
+    'varyTone_3dB_moreTxGain_200s':     Dataset('2026-10-28_113044', 'dBFS'),
+    'varyTone_control_moreTxGain_200s': Dataset('2026-10-28_113454', 'dBFS'),
 
     # --- Misc ---
     'integration_allFilt_15s_24Hz':         Dataset('2026-10-15_104327'),
@@ -166,7 +179,7 @@ def source_tag(source: str, dwell) -> str:
 # =============================================================================
 # RUN CONFIG  (used when running from VS Code / with no terminal arguments)
 # =============================================================================
-DATASET = 'varyTone_3dB'
+DATASET = 'varyTone_control_moreTxGain_200s'
 OUTPUTS = ['range_dBFS']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
 RANGE_SOURCE = 'zeroDopp'     # 'chirp' (single chirp) or 'zeroDopp' (rd_mat zero-Doppler row)
 CHIRP_INDEX = 0             # which chirp (row of sb_mat) to use when RANGE_SOURCE = 'chirp'
@@ -178,6 +191,7 @@ ZEROPAD = 2                   # zero-pad factor, used in filenames only
 FSTRET = 5000                 # first-return value, used in filenames only
 FILENAMES = {}                # exact names override the templates, e.g. {'range_dB': 'my_range_line'}
 
+wait = True
 
 # =============================================================================
 # HELPERS
