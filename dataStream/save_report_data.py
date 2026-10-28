@@ -54,8 +54,8 @@ from DataAnalysis import DataAnalysis
 # =============================================================================
 # DIRECTORIES  (change these to move where things are saved)
 # =============================================================================
-NPY_DIR = Path('dataStream/data/report_visualisations')   # .npy and .svg files
-CSV_DIR = Path('dataStream/data/varyToneLevel')  # .csv files for LaTeX
+NPY_DIR = Path('dataStream/data/varyToneLevel')   # .npy and .svg files
+CSV_DIR = Path('/home/jana/masters/latex/thesis/figs/ch8/data/rdMaps')  # .csv files for LaTeX
 NPY_TO_CSV_SCRIPT = Path('npy_to_csv.py')
 
 
@@ -95,10 +95,10 @@ DATASETS = {
     'integration_allFilt_fixedChirp_180s' : Dataset('2026-10-17_150517'),
 
     # --- RD Map Data ---
-    'rdMap_16_180s_sessA':                Dataset('2026-10-17_150517', 'rdMap'), # same as integration_allFilt_fixedChirp_180s
+    'rdMap_16_180s_sessA_3pt7':                Dataset('2026-10-17_150517', 'rdMap'), # same as integration_allFilt_fixedChirp_180s
 
-    'rdMap_16_180s_sessB':                Dataset('2026-10-27_143710', 'rdMap'),
-    'rdMap_24_180s_sessB':                Dataset('2026-10-27_143300', 'rdMap'),
+    'rdMap_16_180s_sessB_3pt7':                Dataset('2026-10-27_143710', 'rdMap'),
+    'rdMap_24_180s_sessB_3pt7':                Dataset('2026-10-27_143300', 'rdMap'),
     
 
     # --- Integration, all filters, before mounting ---
@@ -179,19 +179,17 @@ def source_tag(source: str, dwell) -> str:
 # =============================================================================
 # RUN CONFIG  (used when running from VS Code / with no terminal arguments)
 # =============================================================================
-DATASET = 'varyTone_control_moreTxGain_200s'
-OUTPUTS = ['range_dBFS']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
+DATASET = 'rdMap_24_180s_sessB_3pt7'
+OUTPUTS = ['rd']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
 RANGE_SOURCE = 'zeroDopp'     # 'chirp' (single chirp) or 'zeroDopp' (rd_mat zero-Doppler row)
 CHIRP_INDEX = 0             # which chirp (row of sb_mat) to use when RANGE_SOURCE = 'chirp'
 DWELL = None                     # dwell passed to hdf5_to_rd; None = default
 DBC_REF_FREQ = 4700           # beat frequency [Hz] used as 0 dBc reference
-ADC_FULL_SCALE = 2**13        # full-scale ADC amplitude in counts (14-bit signed), used for dBFS
+ADC_FULL_SCALE = 2**14        # full-scale ADC amplitude in counts (14-bit signed), used for dBFS
 RAW_SAMPLES = 2000            # number of raw samples to save
 ZEROPAD = 2                   # zero-pad factor, used in filenames only
 FSTRET = 5000                 # first-return value, used in filenames only
 FILENAMES = {}                # exact names override the templates, e.g. {'range_dB': 'my_range_line'}
-
-wait = True
 
 # =============================================================================
 # HELPERS
@@ -249,6 +247,7 @@ def compute_range_line(d: DataAnalysis, source: str = 'chirp', dwell=None, chirp
     """
     sb_mat, rd_mat = d.hdf5_to_rd(dwell=dwell)
     N_slow = np.shape(sb_mat)[0]
+    wait = True
 
     if source == 'chirp':
         if not 0 <= chirp_index < N_slow:
