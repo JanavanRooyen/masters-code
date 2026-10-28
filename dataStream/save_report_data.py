@@ -76,6 +76,12 @@ DATASETS = {
     # --- Repeatability ---
     'repeatability_warmSystem':           Dataset('2026-09-14_153852', 'repeatability'),
     'repeatability_coldSystem':           Dataset('2026-09-14_165434', 'repeatability'),
+    
+    'repeatability_warmSystem_setup2':    Dataset('2026-10-28_122805', 'reliability'),
+    'repeatability_coldSystem_setup2':    Dataset('2026-10-28_121818', 'reliability'), # good for showing different noise floor colour in rd map (bin0 vs bin1)
+    'repeatability_warmSystem_setup0':    Dataset('2026-10-28_113454', 'reliability'),
+    'repeatability_warmSystem_setup1':    Dataset('2026-10-28_091010', 'reliability'),
+
 
     # --- Integration, no filter ---
     'integration_noFilt_15s':             Dataset('2026-10-13_113925'),
