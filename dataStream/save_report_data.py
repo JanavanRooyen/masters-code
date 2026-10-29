@@ -54,8 +54,8 @@ from DataAnalysis import DataAnalysis
 # =============================================================================
 # DIRECTORIES  (change these to move where things are saved)
 # =============================================================================
-NPY_DIR = Path('dataStream/data/varyToneLevel')   # .npy and .svg files
-CSV_DIR = Path('/home/jana/masters/latex/thesis/figs/ch8/data/rdMaps')  # .csv files for LaTeX
+NPY_DIR = Path('dataStream/data/npy-csv_dBFS')   # .npy and .svg files
+CSV_DIR = Path('dataStream/data/npy-csv_dBFS')  # .csv files for LaTeX
 NPY_TO_CSV_SCRIPT = Path('npy_to_csv.py')
 
 
@@ -185,8 +185,8 @@ def source_tag(source: str, dwell) -> str:
 # =============================================================================
 # RUN CONFIG  (used when running from VS Code / with no terminal arguments)
 # =============================================================================
-DATASET = 'rdMap_24_180s_sessB_3pt7'
-OUTPUTS = ['rd']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
+DATASET = 'integration_noFilt_180s'
+OUTPUTS = ['range_dBFS']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
 RANGE_SOURCE = 'zeroDopp'     # 'chirp' (single chirp) or 'zeroDopp' (rd_mat zero-Doppler row)
 CHIRP_INDEX = 0             # which chirp (row of sb_mat) to use when RANGE_SOURCE = 'chirp'
 DWELL = None                     # dwell passed to hdf5_to_rd; None = default
