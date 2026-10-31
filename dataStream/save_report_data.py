@@ -54,8 +54,8 @@ from DataAnalysis import DataAnalysis
 # =============================================================================
 # DIRECTORIES  (change these to move where things are saved)
 # =============================================================================
-NPY_DIR = Path('dataStream/data/varyToneLevel')   # .npy and .svg files
-CSV_DIR = Path('/home/jana/masters/latex/thesis/figs/ch8/data/rdMaps')  # .csv files for LaTeX
+NPY_DIR = Path('/home/hf-radar/masters/codebase/dataStream/data/minTx_medRx/npy')   # .npy and .svg files
+CSV_DIR = Path('/home/hf-radar/masters/codebase/dataStream/data/minTx_medRx/csv')  # .csv files for LaTeX
 NPY_TO_CSV_SCRIPT = Path('npy_to_csv.py')
 
 
@@ -142,6 +142,77 @@ DATASETS = {
     # --- Misc ---
     'integration_allFilt_15s_24Hz':         Dataset('2026-10-15_104327'),
     'terminated_adc_180s':                  Dataset('2026-10-16_160927'),
+
+    'minTx-midRx_control_1':                   Dataset('2026-10-29_141356', 'minTx_medRx/control'),
+    'minTx-midRx_control_2':                   Dataset('2026-10-29_141714', 'minTx_medRx/control'),
+    'minTx-midRx_control_3':                   Dataset('2026-10-29_142032', 'minTx_medRx/control'),
+    'minTx-midRx_control_4':                   Dataset('2026-10-29_142350', 'minTx_medRx/control'),
+    'minTx-midRx_control_5':                   Dataset('2026-10-29_142708', 'minTx_medRx/control'),
+    'minTx-midRx_control_6':                   Dataset('2026-10-29_143026', 'minTx_medRx/control'),
+
+    'minTx-midRx_control_2_1':                   Dataset('2026-10-29_153611', 'minTx_medRx/control_2'),
+    'minTx-midRx_control_2_2':                   Dataset('2026-10-29_153929', 'minTx_medRx/control_2'),
+    'minTx-midRx_control_2_3':                   Dataset('2026-10-29_154247', 'minTx_medRx/control_2'),
+
+    'minTx-midRx_3dB_1':                   Dataset('2026-10-29_143838', 'minTx_medRx/3dB'),
+    'minTx-midRx_3dB_2':                   Dataset('2026-10-29_144156', 'minTx_medRx/3dB'),
+    'minTx-midRx_3dB_3':                   Dataset('2026-10-29_144514', 'minTx_medRx/3dB'),
+    'minTx-midRx_3dB_4':                   Dataset('2026-10-29_144832', 'minTx_medRx/3dB'),
+    'minTx-midRx_3dB_5':                   Dataset('2026-10-29_145150', 'minTx_medRx/3dB'),
+    'minTx-midRx_3dB_6':                   Dataset('2026-10-29_145508', 'minTx_medRx/3dB'),
+
+    'minTx-midRx_3dB_2_1':                   Dataset('2026-10-29_152343', 'minTx_medRx/3dB_2'),
+    'minTx-midRx_3dB_2_2':                   Dataset('2026-10-29_152701', 'minTx_medRx/3dB_2'),
+    'minTx-midRx_3dB_2_3':                   Dataset('2026-10-29_153019', 'minTx_medRx/3dB_2'),
+
+    'minTx-midRx_10dB_1':                   Dataset('2026-10-29_150102', 'minTx_medRx/10dB'),
+    'minTx-midRx_10dB_2':                   Dataset('2026-10-29_150420', 'minTx_medRx/10dB'),
+    'minTx-midRx_10dB_3':                   Dataset('2026-10-29_150738', 'minTx_medRx/10dB'),
+    'minTx-midRx_10dB_4':                   Dataset('2026-10-29_151056', 'minTx_medRx/10dB'),
+    'minTx-midRx_10dB_5':                   Dataset('2026-10-29_151414', 'minTx_medRx/10dB'),
+    'minTx-midRx_10dB_6':                   Dataset('2026-10-29_151732', 'minTx_medRx/10dB'),
+
+    'minTx-midRx_lpf_control_1':            Dataset('2026-10-31_175549', 'minTx_medRx/lpf_control'),
+    'minTx-midRx_lpf_control_2':            Dataset('2026-10-31_175916', 'minTx_medRx/lpf_control'),
+    'minTx-midRx_lpf_control_3':            Dataset('2026-10-31_180300','minTx_medRx/lpf_control'),
+    'minTx-midRx_lpf_control_4':            Dataset('2026-10-31_180623','minTx_medRx/lpf_control'),
+    'minTx-midRx_lpf_control_5':            Dataset('2026-10-31_180953','minTx_medRx/lpf_control'),
+
+    'minTx-midRx_lpf_control_2_1':            Dataset('2026-10-31_181430', 'minTx_medRx/lpf_control_2'),
+    'minTx-midRx_lpf_control_2_2':            Dataset('2026-10-31_181748', 'minTx_medRx/lpf_control_2'),
+    'minTx-midRx_lpf_control_2_3':            Dataset('2026-10-31_182106','minTx_medRx/lpf_control_2'),
+    'minTx-midRx_lpf_control_2_4':            Dataset('2026-10-31_182439','minTx_medRx/lpf_control_2'),
+    'minTx-midRx_lpf_control_2_5':            Dataset('2026-10-31_182757','minTx_medRx/lpf_control_2'),
+
+    'minTx-midRx_lpf_control_3_1':            Dataset('2026-10-31_183619', 'minTx_medRx/lpf_control_3'),
+    'minTx-midRx_lpf_control_3_2':            Dataset('2026-10-31_183937', 'minTx_medRx/lpf_control_3'),
+    'minTx-midRx_lpf_control_3_3':            Dataset('2026-10-31_184255','minTx_medRx/lpf_control_3'),
+    'minTx-midRx_lpf_control_3_4':            Dataset('2026-10-31_184613','minTx_medRx/lpf_control_3'),
+    'minTx-midRx_lpf_control_3_5':            Dataset('2026-10-31_184931','minTx_medRx/lpf_control_3'),
+
+    'minTx-midRx_lpf_3dB_1_1':            Dataset('2026-10-31_185412','minTx_medRx/lpf_3dB_1'),
+    'minTx-midRx_lpf_3dB_1_2':            Dataset('2026-10-31_185730','minTx_medRx/lpf_3dB_1'),
+    'minTx-midRx_lpf_3dB_1_3':            Dataset('2026-10-31_190048','minTx_medRx/lpf_3dB_1'),
+    'minTx-midRx_lpf_3dB_1_4':            Dataset('2026-10-31_190406','minTx_medRx/lpf_3dB_1'),
+    'minTx-midRx_lpf_3dB_1_5':            Dataset('2026-10-31_190724','minTx_medRx/lpf_3dB_1'),
+
+    'minTx-midRx_lpf_3dB_2_1':            Dataset('2026-10-31_191125','minTx_medRx/lpf_3dB_2'),
+    'minTx-midRx_lpf_3dB_2_2':            Dataset('2026-10-31_191443','minTx_medRx/lpf_3dB_2'),
+    'minTx-midRx_lpf_3dB_2_3':            Dataset('2026-10-31_191801','minTx_medRx/lpf_3dB_2'),
+    'minTx-midRx_lpf_3dB_2_4':            Dataset('2026-10-31_192119','minTx_medRx/lpf_3dB_2'),
+    'minTx-midRx_lpf_3dB_2_5':            Dataset('2026-10-31_192437','minTx_medRx/lpf_3dB_2'),
+
+    'minTx-midRx_lpf_10dB_1_1':            Dataset('2026-10-31_192913','minTx_medRx/lpf_10dB_1'),
+    'minTx-midRx_lpf_10dB_1_2':            Dataset('2026-10-31_193231','minTx_medRx/lpf_10dB_1'),
+    'minTx-midRx_lpf_10dB_1_3':            Dataset('2026-10-31_193549','minTx_medRx/lpf_10dB_1'),
+    'minTx-midRx_lpf_10dB_1_4':            Dataset('2026-10-31_193907','minTx_medRx/lpf_10dB_1'),
+    'minTx-midRx_lpf_10dB_1_5':            Dataset('2026-10-31_194225','minTx_medRx/lpf_10dB_1'),
+
+    'minTx-midRx_lpf_10dB_2_1':            Dataset('','minTx_medRx/lpf_10dB_2'),
+    'minTx-midRx_lpf_10dB_2_2':            Dataset('','minTx_medRx/lpf_10dB_2'),
+    'minTx-midRx_lpf_10dB_2_3':            Dataset('','minTx_medRx/lpf_10dB_2'),
+    'minTx-midRx_lpf_10dB_2_4':            Dataset('','minTx_medRx/lpf_10dB_2'),
+    'minTx-midRx_lpf_10dB_2_5':            Dataset('','minTx_medRx/lpf_10dB_2'),
 }
 
 OUTPUT_TYPES = ('raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd')
@@ -185,8 +256,8 @@ def source_tag(source: str, dwell) -> str:
 # =============================================================================
 # RUN CONFIG  (used when running from VS Code / with no terminal arguments)
 # =============================================================================
-DATASET = 'rdMap_24_180s_sessB_3pt7'
-OUTPUTS = ['rd']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
+DATASET = 'minTx-midRx_lpf_10dB_1_5'
+OUTPUTS = ['range_dBFS']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
 RANGE_SOURCE = 'zeroDopp'     # 'chirp' (single chirp) or 'zeroDopp' (rd_mat zero-Doppler row)
 CHIRP_INDEX = 0             # which chirp (row of sb_mat) to use when RANGE_SOURCE = 'chirp'
 DWELL = None                     # dwell passed to hdf5_to_rd; None = default

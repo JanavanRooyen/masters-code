@@ -21,7 +21,7 @@ def main():
       cli_test_to_run = CLIENT_TESTS[client_test]
       cli_test_to_run(sman=sman, server_test=server_test)
 
-########################n
+########################
 # Main
 ########################
 
