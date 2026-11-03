@@ -54,8 +54,8 @@ from DataAnalysis import DataAnalysis
 # =============================================================================
 # DIRECTORIES  (change these to move where things are saved)
 # =============================================================================
-NPY_DIR = Path('dataStream/data/minTx_medRx/integration')   # .npy and .svg files
-CSV_DIR = Path('dataStream/data/minTx_medRx/integration')  # .csv files for LaTeX
+NPY_DIR = Path('dataStream/data/minTx_medRx/npy')   # .npy and .svg files
+CSV_DIR = Path('dataStream/data/minTx_medRx/csv')  # .csv files for LaTeX
 NPY_TO_CSV_SCRIPT = Path('npy_to_csv.py')
 
 
@@ -183,37 +183,31 @@ DATASETS = {
     'minTx-midRx_lpf_control_2_3':            Dataset('2026-10-31_182106','minTx_medRx/lpf_control_2'),
     'minTx-midRx_lpf_control_2_4':            Dataset('2026-10-31_182439','minTx_medRx/lpf_control_2'),
     'minTx-midRx_lpf_control_2_5':            Dataset('2026-10-31_182757','minTx_medRx/lpf_control_2'),
-
     'minTx-midRx_lpf_control_3_1':            Dataset('2026-10-31_183619', 'minTx_medRx/lpf_control_3'),
     'minTx-midRx_lpf_control_3_2':            Dataset('2026-10-31_183937', 'minTx_medRx/lpf_control_3'),
     'minTx-midRx_lpf_control_3_3':            Dataset('2026-10-31_184255','minTx_medRx/lpf_control_3'),
     'minTx-midRx_lpf_control_3_4':            Dataset('2026-10-31_184613','minTx_medRx/lpf_control_3'),
     'minTx-midRx_lpf_control_3_5':            Dataset('2026-10-31_184931','minTx_medRx/lpf_control_3'),
-
     'minTx-midRx_lpf_3dB_1_1':            Dataset('2026-10-31_185412','minTx_medRx/lpf_3dB_1'),
     'minTx-midRx_lpf_3dB_1_2':            Dataset('2026-10-31_185730','minTx_medRx/lpf_3dB_1'),
     'minTx-midRx_lpf_3dB_1_3':            Dataset('2026-10-31_190048','minTx_medRx/lpf_3dB_1'),
     'minTx-midRx_lpf_3dB_1_4':            Dataset('2026-10-31_190406','minTx_medRx/lpf_3dB_1'),
     'minTx-midRx_lpf_3dB_1_5':            Dataset('2026-10-31_190724','minTx_medRx/lpf_3dB_1'),
-
     'minTx-midRx_lpf_3dB_2_1':            Dataset('2026-10-31_191125','minTx_medRx/lpf_3dB_2'),
     'minTx-midRx_lpf_3dB_2_2':            Dataset('2026-10-31_191443','minTx_medRx/lpf_3dB_2'),
     'minTx-midRx_lpf_3dB_2_3':            Dataset('2026-10-31_191801','minTx_medRx/lpf_3dB_2'),
     'minTx-midRx_lpf_3dB_2_4':            Dataset('2026-10-31_192119','minTx_medRx/lpf_3dB_2'),
     'minTx-midRx_lpf_3dB_2_5':            Dataset('2026-10-31_192437','minTx_medRx/lpf_3dB_2'),
-
     'minTx-midRx_lpf_10dB_1_1':            Dataset('2026-10-31_192913','minTx_medRx/lpf_10dB_1'),
     'minTx-midRx_lpf_10dB_1_2':            Dataset('2026-10-31_193231','minTx_medRx/lpf_10dB_1'),
     'minTx-midRx_lpf_10dB_1_3':            Dataset('2026-10-31_193549','minTx_medRx/lpf_10dB_1'),
     'minTx-midRx_lpf_10dB_1_4':            Dataset('2026-10-31_193907','minTx_medRx/lpf_10dB_1'),
     'minTx-midRx_lpf_10dB_1_5':            Dataset('2026-10-31_194225','minTx_medRx/lpf_10dB_1'),
-
     'minTx-midRx_lpf_10dB_2_1':            Dataset('2026-10-31_194752','minTx_medRx/lpf_10dB_2'),
     'minTx-midRx_lpf_10dB_2_2':            Dataset('2026-10-31_195110','minTx_medRx/lpf_10dB_2'),
     'minTx-midRx_lpf_10dB_2_3':            Dataset('2026-10-31_195428','minTx_medRx/lpf_10dB_2'),
     'minTx-midRx_lpf_10dB_2_4':            Dataset('2026-10-31_195746','minTx_medRx/lpf_10dB_2'),
     'minTx-midRx_lpf_10dB_2_5':            Dataset('2026-10-31_200104','minTx_medRx/lpf_10dB_2'),
-
     'minTx-midRx_lpf_5dB':                  Dataset('2026-10-31_201008','minTx_medRx/lpf_5dB'),
     'minTx-midRx_lpf_15dB':                 Dataset('2026-10-31_200609','minTx_medRx/lpf_15dB'),
     'minTx-midRx_lpf_20dB':                 Dataset('2026-10-31_201404','minTx_medRx/lpf_20dB'),
@@ -260,8 +254,8 @@ def source_tag(source: str, dwell) -> str:
 # =============================================================================
 # RUN CONFIG  (used when running from VS Code / with no terminal arguments)
 # =============================================================================
-DATASET = 'minTx-midRx_lpf_10dB_1_5'
-OUTPUTS = ['range_dBFS']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
+DATASET = 'minTx-midRx_lpf_20dB'
+OUTPUTS = ['range_dBc']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
 RANGE_SOURCE = 'zeroDopp'     # 'chirp' (single chirp) or 'zeroDopp' (rd_mat zero-Doppler row)
 CHIRP_INDEX = 0             # which chirp (row of sb_mat) to use when RANGE_SOURCE = 'chirp'
 DWELL = None                     # dwell passed to hdf5_to_rd; None = default
