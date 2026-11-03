@@ -54,8 +54,8 @@ from DataAnalysis import DataAnalysis
 # =============================================================================
 # DIRECTORIES  (change these to move where things are saved)
 # =============================================================================
-NPY_DIR = Path('/home/hf-radar/masters/codebase/dataStream/data/minTx_medRx/npy')   # .npy and .svg files
-CSV_DIR = Path('/home/hf-radar/masters/codebase/dataStream/data/minTx_medRx/csv')  # .csv files for LaTeX
+NPY_DIR = Path('dataStream/data/minTx_medRx/integration')   # .npy and .svg files
+CSV_DIR = Path('dataStream/data/minTx_medRx/integration')  # .csv files for LaTeX
 NPY_TO_CSV_SCRIPT = Path('npy_to_csv.py')
 
 
@@ -208,11 +208,15 @@ DATASETS = {
     'minTx-midRx_lpf_10dB_1_4':            Dataset('2026-10-31_193907','minTx_medRx/lpf_10dB_1'),
     'minTx-midRx_lpf_10dB_1_5':            Dataset('2026-10-31_194225','minTx_medRx/lpf_10dB_1'),
 
-    'minTx-midRx_lpf_10dB_2_1':            Dataset('','minTx_medRx/lpf_10dB_2'),
-    'minTx-midRx_lpf_10dB_2_2':            Dataset('','minTx_medRx/lpf_10dB_2'),
-    'minTx-midRx_lpf_10dB_2_3':            Dataset('','minTx_medRx/lpf_10dB_2'),
-    'minTx-midRx_lpf_10dB_2_4':            Dataset('','minTx_medRx/lpf_10dB_2'),
-    'minTx-midRx_lpf_10dB_2_5':            Dataset('','minTx_medRx/lpf_10dB_2'),
+    'minTx-midRx_lpf_10dB_2_1':            Dataset('2026-10-31_194752','minTx_medRx/lpf_10dB_2'),
+    'minTx-midRx_lpf_10dB_2_2':            Dataset('2026-10-31_195110','minTx_medRx/lpf_10dB_2'),
+    'minTx-midRx_lpf_10dB_2_3':            Dataset('2026-10-31_195428','minTx_medRx/lpf_10dB_2'),
+    'minTx-midRx_lpf_10dB_2_4':            Dataset('2026-10-31_195746','minTx_medRx/lpf_10dB_2'),
+    'minTx-midRx_lpf_10dB_2_5':            Dataset('2026-10-31_200104','minTx_medRx/lpf_10dB_2'),
+
+    'minTx-midRx_lpf_5dB':                  Dataset('2026-10-31_201008','minTx_medRx/lpf_5dB'),
+    'minTx-midRx_lpf_15dB':                 Dataset('2026-10-31_200609','minTx_medRx/lpf_15dB'),
+    'minTx-midRx_lpf_20dB':                 Dataset('2026-10-31_201404','minTx_medRx/lpf_20dB'),
 }
 
 OUTPUT_TYPES = ('raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd')
