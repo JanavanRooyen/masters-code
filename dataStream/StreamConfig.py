@@ -122,7 +122,14 @@ class StreamConfig:
 
             # # assign values
             N = self.bytes_in_ADC_buffer//4
-            self.samples_in_ADC_half_buffer = int(possible_sizes[np.argmax(possible_sizes>=N)])
+
+            fits = possible_sizes[possible_sizes>=N]
+            if fits.size>0:
+                self.samples_in_ADC_half_buffer = int(fits[0])
+            else:
+                self.samples_in_ADC_half_buffer = int(fits[-1])
+
+
             self.samples_in_ADC_buffer = 2*self.samples_in_ADC_half_buffer
             self.bytes_in_ADC_half_buffer = self.samples_in_ADC_buffer
             self.bytes_in_ADC_buffer = 2*self.bytes_in_ADC_half_buffer

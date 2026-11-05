@@ -55,7 +55,7 @@ from DataAnalysis import DataAnalysis
 # DIRECTORIES  (change these to move where things are saved)
 # =============================================================================
 NPY_DIR = Path('dataStream/data/minTx_medRx/npy')   # .npy and .svg files
-CSV_DIR = Path('dataStream/data/minTx_medRx/csv')  # .csv files for LaTeX
+CSV_DIR = Path('/home/jana/masters/latex/thesis/figs/ch7/sync')  # .csv files for LaTeX
 NPY_TO_CSV_SCRIPT = Path('npy_to_csv.py')
 
 
@@ -277,14 +277,14 @@ def source_tag(source: str, dwell) -> str:
 # =============================================================================
 # RUN CONFIG  (used when running from VS Code / with no terminal arguments)
 # =============================================================================
-DATASET = 'minTx-midRx_lpf_control_3_repeat_5'
-OUTPUTS = ['range_dBFS']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
+DATASET = 'minTx-midRx_lpf_control_3_5'
+OUTPUTS = ['raw']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
 RANGE_SOURCE = 'zeroDopp'     # 'chirp' (single chirp) or 'zeroDopp' (rd_mat zero-Doppler row)
 CHIRP_INDEX = 0             # which chirp (row of sb_mat) to use when RANGE_SOURCE = 'chirp'
 DWELL = None                     # dwell passed to hdf5_to_rd; None = default
 DBC_REF_FREQ = 4700           # beat frequency [Hz] used as 0 dBc reference
 ADC_FULL_SCALE = 2**14        # full-scale ADC amplitude in counts (14-bit signed), used for dBFS
-RAW_SAMPLES = 2000            # number of raw samples to save
+RAW_SAMPLES = 3072            # number of raw samples to save
 ZEROPAD = 2                   # zero-pad factor, used in filenames only
 FSTRET = 5000                 # first-return value, used in filenames only
 FILENAMES = {}                # exact names override the templates, e.g. {'range_dB': 'my_range_line'}
