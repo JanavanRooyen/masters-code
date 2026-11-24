@@ -54,8 +54,8 @@ from DataAnalysis import DataAnalysis
 # =============================================================================
 # DIRECTORIES  (change these to move where things are saved)
 # =============================================================================
-NPY_DIR = Path('dataStream/data/minTx_medRx/npy')   # .npy and .svg files
-CSV_DIR = Path('/home/jana/masters/latex/thesis/figs/ch7/sync')  # .csv files for LaTeX
+NPY_DIR = Path('dataStream/data/PSU_noiseComparisons')   # .npy and .svg files
+CSV_DIR = Path('/home/jana/masters/latex/thesis/figs/ch6/noiseComparison')  # .csv files for LaTeX
 NPY_TO_CSV_SCRIPT = Path('npy_to_csv.py')
 
 
@@ -70,6 +70,10 @@ class Dataset:
 
 
 DATASETS = {
+    # noise Comparison
+    'PSU-noise_ampBuckLDO':               Dataset('2026-09-02_103322', 'PSU_noiseComparisons'),
+    'PSU-noise_LM317_final':              Dataset('2026-09-14_153917', 'PSU_noiseComparisons'),
+
     # --- Loopback ---
     'loopBack_distance_3pt7':             Dataset('2026-10-15_093328'),
 
@@ -230,7 +234,7 @@ DATASETS = {
     'minTx-midRx_lpf_control_3_repeat_4':       Dataset('2026-11-03_132513','minTx_medRx/lpf_control_3_repeat'),
     'minTx-midRx_lpf_control_3_repeat_5':       Dataset('2026-11-03_132831','minTx_medRx/lpf_control_3_repeat'),
 
-    'minTx-midRx_lpf_control_warmRP-coldConv':       Dataset('2026-11-03_144312','minTx_medRx/lpf_control_warmRP-coldConv'),
+    # 'minTx-midRx_lpf_control_warmRP-coldConv':       Dataset('2026-11-03_144312','minTx_medRx/lpf_control_warmRP-coldConv'),
     'minTx-midRx_lpf_control_warmRP-coldConv':       Dataset('2026-11-03_144630','minTx_medRx/lpf_control_warmRP-coldConv'),
 
     'minTx-midRx_lpf_42dB':       Dataset('2026-11-03_150632','minTx_medRx/lpf_42dB'),
@@ -277,7 +281,7 @@ def source_tag(source: str, dwell) -> str:
 # =============================================================================
 # RUN CONFIG  (used when running from VS Code / with no terminal arguments)
 # =============================================================================
-DATASET = 'minTx-midRx_lpf_control_3_5'
+DATASET = 'PSU-noise_LM317_final'
 OUTPUTS = ['raw']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
 RANGE_SOURCE = 'zeroDopp'     # 'chirp' (single chirp) or 'zeroDopp' (rd_mat zero-Doppler row)
 CHIRP_INDEX = 0             # which chirp (row of sb_mat) to use when RANGE_SOURCE = 'chirp'
