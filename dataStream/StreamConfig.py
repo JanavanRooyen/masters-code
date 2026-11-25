@@ -139,14 +139,14 @@ class StreamConfig:
             # ------ ADC ------
             if self.bytes_in_ADC_buffer & (self.bytes_in_ADC_buffer - 1) != 0:
                 print("Warning: ADC buffer size must be a power of 2. Rounding...")
-                self.bytes_in_ADC_buffer = max([1 << (self.bytes_in_ADC_buffer-1).bit_length(), 4096])
-            elif self.bytes_in_ADC_buffer < 4096:
-                print("Warning: ADC buffer size must be at least 4096 bytes. Rounding...")
-                self.bytes_in_ADC_buffer = 4096
-            elif self.bytes_in_ADC_buffer%128 != 0:
-                print("Warning: ADC buffer size must be a multiple of 128 bytes. Rounding...")
-                self.bytes_in_ADC_buffer = int(self.bytes_in_ADC_buffer + 128-(self.bytes_in_ADC_buffer%128))
-                print(f"New ADC buffer size: {self.bytes_in_ADC_buffer} bytes")
+                self.bytes_in_ADC_buffer = max([1 << (self.bytes_in_ADC_buffer-1).bit_length(), 128])
+            elif self.bytes_in_ADC_buffer < 128:
+                print("Warning: ADC buffer size must be at least 128 bytes. Rounding...")
+                self.bytes_in_ADC_buffer = 128
+            # elif self.bytes_in_ADC_buffer%128 != 0:
+            #     print("Warning: ADC buffer size must be a multiple of 128 bytes. Rounding...")
+            #     self.bytes_in_ADC_buffer = int(self.bytes_in_ADC_buffer + 128-(self.bytes_in_ADC_buffer%128))
+            #     print(f"New ADC buffer size: {self.bytes_in_ADC_buffer} bytes")
 
             self.bytes_in_ADC_half_buffer = self.bytes_in_ADC_buffer//2
             self.samples_in_ADC_buffer = self.bytes_in_ADC_half_buffer
