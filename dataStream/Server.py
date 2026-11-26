@@ -14,10 +14,6 @@ class Server():
         '''
 
         self.config = config
-
-        # initialise data arrays for transmission
-        self.data_CH1 = np.zeros(self.config.samples_in_ADC_half_buffer, dtype=np.int16)
-        self.data_CH2 = np.zeros(self.config.samples_in_ADC_half_buffer, dtype=np.int16)
         
         # initalise placeholder variables
         self.sock = None
@@ -275,11 +271,36 @@ class Server():
     #     return self.output_signal
 
 
-    def define_chirp(self):
+    # OLD! Was found to limit sweep time because writing all at once created a memory failure
+    # def define_chirp(self):
+    #     '''
+    #     Define the transmit chirp.
+    #     Phase is computed in float64 from the integer sample index and wrapped
+    #     to [0, 1) cycles before sin(); cast to float32 only for the DAC write.
+    #     StreamConfig guarantees sweep_time = N*dec_DAC/125e6 and fc*T = integer.
+    #     '''
+    #     fs_dac = 125e6 / self.config.dec_DAC
+    #     N = int(self.config.samples_in_DAC_buffer)
+    #     T = N / fs_dac
+    #     fstart = self.config.centre_frequency - self.config.bandwidth/2
+    #     k = self.config.bandwidth / T                       # chirp rate (Hz/s)
+
+    #     n = np.arange(N, dtype=np.float64)
+    #     cycles = (fstart/fs_dac)*n + (k/(2*fs_dac**2))*n**2  # phase in cycles
+    #     cycles -= np.floor(cycles)                           # wrap before scaling
+
+    #     # sanity check: phase at n = N must close to an integer number of cycles
+    #     end = (fstart/fs_dac)*N + (k/(2*fs_dac**2))*N**2
+    #     if abs(end - round(end)) > 1e-6:
+    #         print(f">>> Warning: chirp not phase-continuous ({end % 1:.3e} cycles)")
+
+    #     self.output_signal = (self.config.output_amplitude
+    #                         * np.sin(2*np.pi*cycles)).astype(np.float32)
+    #     return self.output_signal
+
+    def chirp_coefficients(self):
         '''
-        Define the transmit chirp.
-        Phase is computed in float64 from the integer sample index and wrapped
-        to [0, 1) cycles before sin(); cast to float32 only for the DAC write.
+        Return (N, a, b) for the chirp phase in cycles: phase(n) = a*n + b*n^2.
         StreamConfig guarantees sweep_time = N*dec_DAC/125e6 and fc*T = integer.
         '''
         fs_dac = 125e6 / self.config.dec_DAC
@@ -287,19 +308,81 @@ class Server():
         T = N / fs_dac
         fstart = self.config.centre_frequency - self.config.bandwidth/2
         k = self.config.bandwidth / T                       # chirp rate (Hz/s)
-
-        n = np.arange(N, dtype=np.float64)
-        cycles = (fstart/fs_dac)*n + (k/(2*fs_dac**2))*n**2  # phase in cycles
-        cycles -= np.floor(cycles)                           # wrap before scaling
+        a = fstart / fs_dac                                 # cycles per sample
+        b = k / (2 * fs_dac**2)                             # cycles per sample^2
 
         # sanity check: phase at n = N must close to an integer number of cycles
-        end = (fstart/fs_dac)*N + (k/(2*fs_dac**2))*N**2
+        end = a*N + b*N**2
         if abs(end - round(end)) > 1e-6:
             print(f">>> Warning: chirp not phase-continuous ({end % 1:.3e} cycles)")
+        return N, a, b
 
-        self.output_signal = (self.config.output_amplitude
-                            * np.sin(2*np.pi*cycles)).astype(np.float32)
-        return self.output_signal
+    def chirp_chunk(self, a, b, start, stop):
+        '''
+        Generate chirp samples [start, stop) as float32 volts.
+        Phase is computed in float64 and wrapped to [0, 1) cycles before sin().
+        '''
+        n = np.arange(start, stop, dtype=np.float64)
+        c = a*n + b*n*n
+        c -= np.floor(c)
+        return (self.config.output_amplitude * np.sin(2*np.pi*c)).astype(np.float32)
+
+    def config_DAC_output(self, chunk=1 << 20):
+        '''
+        Configure the DAC output.
+        Chirps are generated and written to DAC memory in chunks, so peak RAM use is
+        ~chunk samples regardless of sweep length (full waveform is never held in Python).
+        '''
+        channels = [ch for ch, on in zip([rp.RP_CH_1, rp.RP_CH_2], self.config.DAC_channel_status) if on]
+        for ch in channels:
+            rp.rp_GenSetAmplitudeAndOffsetOrigin(ch)
+
+        if self.config.output_type == "chirp":
+            N, a, b = self.chirp_coefficients()
+            for start in range(0, N, chunk):
+                stop = min(start + chunk, N)
+                block = self.chirp_chunk(a, b, start, stop)
+                for ch in channels:
+                    if rp.rp_GenAxiWriteWaveformOffset(ch, start, block) != rp.RP_OK:
+                        print(f">>> Error writing DAC waveform (channel {ch}, offset {start})")
+                        exit(1)
+
+        elif self.config.output_type == "tone":
+            if self.output_signal is None:
+                self.define_tone()
+            for ch in channels:
+                rp.rp_GenAxiWriteWaveform(ch, self.output_signal)
+
+    # OLD: defined waveform in chunks but still wrote to buffer in one go
+    # def define_chirp(self, chunk=1 << 20):
+    #     '''
+    #     Define the transmit chirp, generated in chunks to limit peak memory.
+    #     Phase is computed in float64 from the integer sample index and wrapped
+    #     to [0, 1) cycles before sin(); output stored as float32 for the DAC write.
+    #     '''
+    #     fs_dac = 125e6 / self.config.dec_DAC
+    #     N = int(self.config.samples_in_DAC_buffer)
+    #     T = N / fs_dac
+    #     fstart = self.config.centre_frequency - self.config.bandwidth/2
+    #     k = self.config.bandwidth / T                       # chirp rate (Hz/s)
+    #     a = fstart / fs_dac                                 # cycles per sample
+    #     b = k / (2 * fs_dac**2)                             # cycles per sample^2
+
+    #     out = np.empty(N, dtype=np.float32)
+    #     for s in range(0, N, chunk):
+    #         n = np.arange(s, min(s + chunk, N), dtype=np.float64)
+    #         c = a*n + b*n*n
+    #         c -= np.floor(c)
+    #         out[s:s + n.size] = np.sin(2*np.pi*c)
+    #     out *= self.config.output_amplitude
+
+    #     # sanity check: phase at n = N must close to an integer number of cycles
+    #     end = a*N + b*N**2
+    #     if abs(end - round(end)) > 1e-6:
+    #         print(f">>> Warning: chirp not phase-continuous ({end % 1:.3e} cycles)")
+
+    #     self.output_signal = out
+    #     return self.output_signal
     
     def define_tone(self):
         '''
@@ -318,27 +401,28 @@ class Server():
         self.output_signal = self.config.output_amplitude*np.sin(w*t)
         return self.output_signal
 
-    def config_DAC_output(self):
-        '''
-        Configure the DAC output
-        '''
-        # Define chirp
-        if self.output_signal is None:
-            if self.config.output_type == "chirp":
-                self.define_chirp()
-            elif self.config.output_type == "tone":
-                self.define_tone()
+    # old: prior to writing to buffer in chunks
+    # def config_DAC_output(self):
+    #     '''
+    #     Configure the DAC output
+    #     '''
+    #     # Define chirp
+    #     if self.output_signal is None:
+    #         if self.config.output_type == "chirp":
+    #             self.define_chirp()
+    #         elif self.config.output_type == "tone":
+    #             self.define_tone()
 
 
-        # Configure DAC output for OUT1
-        if self.config.DAC_channel_status[0]:
-            rp.rp_GenSetAmplitudeAndOffsetOrigin(rp.RP_CH_1)
-            rp.rp_GenAxiWriteWaveform(rp.RP_CH_1, self.output_signal)
+    #     # Configure DAC output for OUT1
+    #     if self.config.DAC_channel_status[0]:
+    #         rp.rp_GenSetAmplitudeAndOffsetOrigin(rp.RP_CH_1)
+    #         rp.rp_GenAxiWriteWaveform(rp.RP_CH_1, self.output_signal)
 
-        # Configure DAC output for OUT2
-        if self.config.DAC_channel_status[1]:
-            rp.rp_GenSetAmplitudeAndOffsetOrigin(rp.RP_CH_2)
-            rp.rp_GenAxiWriteWaveform(rp.RP_CH_2, self.output_signal)
+    #     # Configure DAC output for OUT2
+    #     if self.config.DAC_channel_status[1]:
+    #         rp.rp_GenSetAmplitudeAndOffsetOrigin(rp.RP_CH_2)
+    #         rp.rp_GenAxiWriteWaveform(rp.RP_CH_2, self.output_signal)
         
 
     def stop_DMA(self):

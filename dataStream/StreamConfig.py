@@ -90,7 +90,7 @@ class StreamConfig:
         if self.output_type == "chirp":
             # ------- DAC (NEW) ---------
             ######## COMMENT ##########
-            possible_sizes = 2**np.arange(14, 28)
+            possible_sizes = 2**np.arange(14, 27)
 
             # ------- DAC (OLD) ---------
             ######## COMMENT ##########
@@ -110,12 +110,11 @@ class StreamConfig:
             self.sweep_time = self.samples_in_DAC_buffer*self.dec_DAC/125e6
 
             # ------- ADC ---------
-            mem = 268435456 # entire memory capacity (bytes)
+            mem = 335544320 # entire memory capacity (bytes)
             # log2 of the max possible samples in ADC half buffer
             max_samples_in_ADC_half_buffer_log2 = int((mem - 2*self.bytes_in_DAC_buffer-4*4096)//2).bit_length()-1-2
 
             # create array of possible sizes, meeting all criteria (power of 2, bytes>=128 and samples in half buffer multiple of samples in sweep)
-            #TODO figure out true minimum ADC size (where CPU writer poll time does not exceed time between half-boundary crossings)
             possible_sizes = 2**np.arange(10, max_samples_in_ADC_half_buffer_log2)
             N_sweep = self.samples_in_DAC_buffer/self.dec_ADC 
             possible_sizes = possible_sizes[possible_sizes%N_sweep == 0]

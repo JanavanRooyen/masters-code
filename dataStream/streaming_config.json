@@ -1,8 +1,8 @@
 {
     "ADC": {
-        "adc_decimation": 8,
+        "adc_decimation": 32,
         "channel_state_1": 1,
-        "channel_state_2": 0,
+        "channel_state_2": 1,
         "trigger_level": 0
     },
     "DAC": {
@@ -22,7 +22,7 @@
         "port": 65433
     },
     "memory": {
-        "ADC_buffer_size_bytes": 100000000
+        "ADC_buffer_size_bytes": 16777216
     },
     "file_manager": {
         "chunk_time_seconds": 5
