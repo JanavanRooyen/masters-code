@@ -14,10 +14,6 @@ class Server():
         '''
 
         self.config = config
-
-        # initialise data arrays for transmission
-        self.data_CH1 = np.zeros(self.config.samples_in_ADC_half_buffer, dtype=np.int16)
-        self.data_CH2 = np.zeros(self.config.samples_in_ADC_half_buffer, dtype=np.int16)
         
         # initalise placeholder variables
         self.sock = None
@@ -275,11 +271,36 @@ class Server():
     #     return self.output_signal
 
 
-    def define_chirp(self):
+    # OLD! Was found to limit sweep time because writing all at once created a memory failure
+    # def define_chirp(self):
+    #     '''
+    #     Define the transmit chirp.
+    #     Phase is computed in float64 from the integer sample index and wrapped
+    #     to [0, 1) cycles before sin(); cast to float32 only for the DAC write.
+    #     StreamConfig guarantees sweep_time = N*dec_DAC/125e6 and fc*T = integer.
+    #     '''
+    #     fs_dac = 125e6 / self.config.dec_DAC
+    #     N = int(self.config.samples_in_DAC_buffer)
+    #     T = N / fs_dac
+    #     fstart = self.config.centre_frequency - self.config.bandwidth/2
+    #     k = self.config.bandwidth / T                       # chirp rate (Hz/s)
+
+    #     n = np.arange(N, dtype=np.float64)
+    #     cycles = (fstart/fs_dac)*n + (k/(2*fs_dac**2))*n**2  # phase in cycles
+    #     cycles -= np.floor(cycles)                           # wrap before scaling
+
+    #     # sanity check: phase at n = N must close to an integer number of cycles
+    #     end = (fstart/fs_dac)*N + (k/(2*fs_dac**2))*N**2
+    #     if abs(end - round(end)) > 1e-6:
+    #         print(f">>> Warning: chirp not phase-continuous ({end % 1:.3e} cycles)")
+
+    #     self.output_signal = (self.config.output_amplitude
+    #                         * np.sin(2*np.pi*cycles)).astype(np.float32)
+    #     return self.output_signal
+
+    def chirp_coefficients(self):
         '''
-        Define the transmit chirp.
-        Phase is computed in float64 from the integer sample index and wrapped
-        to [0, 1) cycles before sin(); cast to float32 only for the DAC write.
+        Return (N, a, b) for the chirp phase in cycles: phase(n) = a*n + b*n^2.
         StreamConfig guarantees sweep_time = N*dec_DAC/125e6 and fc*T = integer.
         '''
         fs_dac = 125e6 / self.config.dec_DAC
@@ -287,19 +308,81 @@ class Server():
         T = N / fs_dac
         fstart = self.config.centre_frequency - self.config.bandwidth/2
         k = self.config.bandwidth / T                       # chirp rate (Hz/s)
-
-        n = np.arange(N, dtype=np.float64)
-        cycles = (fstart/fs_dac)*n + (k/(2*fs_dac**2))*n**2  # phase in cycles
-        cycles -= np.floor(cycles)                           # wrap before scaling
+        a = fstart / fs_dac                                 # cycles per sample
+        b = k / (2 * fs_dac**2)                             # cycles per sample^2
 
         # sanity check: phase at n = N must close to an integer number of cycles
-        end = (fstart/fs_dac)*N + (k/(2*fs_dac**2))*N**2
+        end = a*N + b*N**2
         if abs(end - round(end)) > 1e-6:
             print(f">>> Warning: chirp not phase-continuous ({end % 1:.3e} cycles)")
+        return N, a, b
 
-        self.output_signal = (self.config.output_amplitude
-                            * np.sin(2*np.pi*cycles)).astype(np.float32)
-        return self.output_signal
+    def chirp_chunk(self, a, b, start, stop):
+        '''
+        Generate chirp samples [start, stop) as float32 volts.
+        Phase is computed in float64 and wrapped to [0, 1) cycles before sin().
+        '''
+        n = np.arange(start, stop, dtype=np.float64)
+        c = a*n + b*n*n
+        c -= np.floor(c)
+        return (self.config.output_amplitude * np.sin(2*np.pi*c)).astype(np.float32)
+
+    def config_DAC_output(self, chunk=1 << 20):
+        '''
+        Configure the DAC output.
+        Chirps are generated and written to DAC memory in chunks, so peak RAM use is
+        ~chunk samples regardless of sweep length (full waveform is never held in Python).
+        '''
+        channels = [ch for ch, on in zip([rp.RP_CH_1, rp.RP_CH_2], self.config.DAC_channel_status) if on]
+        for ch in channels:
+            rp.rp_GenSetAmplitudeAndOffsetOrigin(ch)
+
+        if self.config.output_type == "chirp":
+            N, a, b = self.chirp_coefficients()
+            for start in range(0, N, chunk):
+                stop = min(start + chunk, N)
+                block = self.chirp_chunk(a, b, start, stop)
+                for ch in channels:
+                    if rp.rp_GenAxiWriteWaveformOffset(ch, start, block) != rp.RP_OK:
+                        print(f">>> Error writing DAC waveform (channel {ch}, offset {start})")
+                        exit(1)
+
+        elif self.config.output_type == "tone":
+            if self.output_signal is None:
+                self.define_tone()
+            for ch in channels:
+                rp.rp_GenAxiWriteWaveform(ch, self.output_signal)
+
+    # OLD: defined waveform in chunks but still wrote to buffer in one go
+    # def define_chirp(self, chunk=1 << 20):
+    #     '''
+    #     Define the transmit chirp, generated in chunks to limit peak memory.
+    #     Phase is computed in float64 from the integer sample index and wrapped
+    #     to [0, 1) cycles before sin(); output stored as float32 for the DAC write.
+    #     '''
+    #     fs_dac = 125e6 / self.config.dec_DAC
+    #     N = int(self.config.samples_in_DAC_buffer)
+    #     T = N / fs_dac
+    #     fstart = self.config.centre_frequency - self.config.bandwidth/2
+    #     k = self.config.bandwidth / T                       # chirp rate (Hz/s)
+    #     a = fstart / fs_dac                                 # cycles per sample
+    #     b = k / (2 * fs_dac**2)                             # cycles per sample^2
+
+    #     out = np.empty(N, dtype=np.float32)
+    #     for s in range(0, N, chunk):
+    #         n = np.arange(s, min(s + chunk, N), dtype=np.float64)
+    #         c = a*n + b*n*n
+    #         c -= np.floor(c)
+    #         out[s:s + n.size] = np.sin(2*np.pi*c)
+    #     out *= self.config.output_amplitude
+
+    #     # sanity check: phase at n = N must close to an integer number of cycles
+    #     end = a*N + b*N**2
+    #     if abs(end - round(end)) > 1e-6:
+    #         print(f">>> Warning: chirp not phase-continuous ({end % 1:.3e} cycles)")
+
+    #     self.output_signal = out
+    #     return self.output_signal
     
     def define_tone(self):
         '''
@@ -318,27 +401,28 @@ class Server():
         self.output_signal = self.config.output_amplitude*np.sin(w*t)
         return self.output_signal
 
-    def config_DAC_output(self):
-        '''
-        Configure the DAC output
-        '''
-        # Define chirp
-        if self.output_signal is None:
-            if self.config.output_type == "chirp":
-                self.define_chirp()
-            elif self.config.output_type == "tone":
-                self.define_tone()
+    # old: prior to writing to buffer in chunks
+    # def config_DAC_output(self):
+    #     '''
+    #     Configure the DAC output
+    #     '''
+    #     # Define chirp
+    #     if self.output_signal is None:
+    #         if self.config.output_type == "chirp":
+    #             self.define_chirp()
+    #         elif self.config.output_type == "tone":
+    #             self.define_tone()
 
 
-        # Configure DAC output for OUT1
-        if self.config.DAC_channel_status[0]:
-            rp.rp_GenSetAmplitudeAndOffsetOrigin(rp.RP_CH_1)
-            rp.rp_GenAxiWriteWaveform(rp.RP_CH_1, self.output_signal)
+    #     # Configure DAC output for OUT1
+    #     if self.config.DAC_channel_status[0]:
+    #         rp.rp_GenSetAmplitudeAndOffsetOrigin(rp.RP_CH_1)
+    #         rp.rp_GenAxiWriteWaveform(rp.RP_CH_1, self.output_signal)
 
-        # Configure DAC output for OUT2
-        if self.config.DAC_channel_status[1]:
-            rp.rp_GenSetAmplitudeAndOffsetOrigin(rp.RP_CH_2)
-            rp.rp_GenAxiWriteWaveform(rp.RP_CH_2, self.output_signal)
+    #     # Configure DAC output for OUT2
+    #     if self.config.DAC_channel_status[1]:
+    #         rp.rp_GenSetAmplitudeAndOffsetOrigin(rp.RP_CH_2)
+    #         rp.rp_GenAxiWriteWaveform(rp.RP_CH_2, self.output_signal)
         
 
     def stop_DMA(self):
@@ -460,7 +544,8 @@ class Server():
         
 
     # TODO CLEAN THIS UP! (ideally deal with 1 or 2 channels more elegantly)
-    def stream_DMA(self):
+    # Old stream_DMA()
+    # def stream_DMA(self):
         '''
         Start DMA, and continously stream ADC data to client until the specified number of packets has been sent.
 
@@ -501,7 +586,7 @@ class Server():
                     interleaved_data[0::2] = self.data_CH1
                     interleaved_data[1::2] = self.data_CH2
                     # send data from both channels
-                    self.conn.sendall(interleaved_data.tobytes())
+                    self.conn.sendall(interleaved_data)
                 
                     
                     packets_sent += 1
@@ -532,10 +617,122 @@ class Server():
                     self.data_CH1 = self.read_half_buffer(channel, pStart[prev_half])
                         
                     # send data from both channels
-                    self.conn.sendall(self.data_CH1.tobytes())
+                    self.conn.sendall(self.data_CH1)
 
                     packets_sent += 1
 
                     prev_half = current_half
 
         print("Streaming completed")
+
+    # new stream_DMA
+    def stream_DMA(self):
+        '''
+        Continuously stream ADC data to the client until packets_to_send half-buffers have been sent.
+        One packet = one half-buffer per active channel (interleaved if both channels are active).
+
+        Records per-packet read/send times and detects:
+          - overwritten reads: write pointer already back in the half just read when the read finished
+          - skipped halves:    gap between detected half-boundary crossings > 1.5 half-buffer periods
+        A summary is printed when streaming completes.
+        '''
+
+        if self.conn is None:
+            print("Error: no client connection.")
+            return
+
+        cfg = self.config
+        N = cfg.samples_in_ADC_buffer
+        H = cfg.samples_in_ADC_half_buffer
+        n_packets = int(cfg.packets_to_send)
+
+        channels = [ch for ch, on in zip([rp.RP_CH_1, rp.RP_CH_2], cfg.ADC_channel_status) if on]
+        ref_ch = channels[0]
+        n_ch = len(channels)
+        interleaved = np.zeros(2*H, dtype=np.int16) if n_ch == 2 else None
+
+        # timing budget
+        T_half = H * cfg.dec_ADC / 125e6
+        packet_bytes = n_ch * 2 * H
+
+        # statistics
+        t_read = np.zeros(n_packets)
+        t_send = np.zeros(n_packets)
+        overwritten = 0
+        skipped = 0
+        t_first_flip = None
+        t_prev_flip = None
+
+        # half-buffer start positions (same for both channels)
+        start_pos = rp.rp_AcqAxiGetWritePointerAtTrig(ref_ch)[1]
+        pStart = [start_pos, (start_pos + H) % N]
+
+        prev_half = 0
+        packets_sent = 0
+
+        while packets_sent < n_packets:
+            current_pos = rp.rp_AcqAxiGetWritePointer(ref_ch)[1]
+            current_half = ((current_pos - start_pos) % N) > H
+
+            if current_half == prev_half:
+                continue
+
+            # ----- half-boundary crossed -----
+            t0 = perf_counter()
+            if t_first_flip is None:
+                t_first_flip = t0
+            elif t0 - t_prev_flip > 1.5 * T_half:
+                skipped += int(round((t0 - t_prev_flip) / T_half)) - 1
+            t_prev_flip = t0
+
+            # read
+            data = [self.read_half_buffer(ch, pStart[prev_half]) for ch in channels]
+            t1 = perf_counter()
+
+            # was the half we just read already being overwritten?
+            pos_after = rp.rp_AcqAxiGetWritePointer(ref_ch)[1]
+            if (((pos_after - start_pos) % N) > H) == prev_half:
+                overwritten += 1
+
+            # send
+            if n_ch == 2:
+                interleaved[0::2] = data[0]
+                interleaved[1::2] = data[1]
+                self.conn.sendall(interleaved)
+            else:
+                self.conn.sendall(data[0])
+            t2 = perf_counter()
+
+            t_read[packets_sent] = t1 - t0
+            t_send[packets_sent] = t2 - t1
+            packets_sent += 1
+            prev_half = current_half
+
+        t_end = perf_counter()
+        print("Streaming completed")
+        self.print_stream_stats(t_read, t_send, T_half, packet_bytes, H,
+                                t_end - t_first_flip, overwritten, skipped)
+
+    def print_stream_stats(self, t_read, t_send, T_half, packet_bytes, H, elapsed, overwritten, skipped):
+        '''
+        Print a summary of streaming performance.
+        '''
+        n = len(t_read)
+        busy = (t_read + t_send) / T_half
+        required_rate = packet_bytes / T_half / 1e6
+        achieved_rate = n * packet_bytes / elapsed / 1e6 if elapsed > 0 else float('nan')
+
+        print("════════════════════════════════════════════════════════════")
+        print("Streaming Stats")
+        print("────────────────────────────────────────────────────────────")
+        print(f"Decimation:            {self.config.dec_ADC}  ({125e6/self.config.dec_ADC/1e6:.3f} MS/s)")
+        print(f"Half-buffer:           {H} samples, {packet_bytes} bytes/packet, period {T_half*1e3:.3f} ms")
+        print(f"Packets sent:          {n} in {elapsed:.2f} s")
+        print(f"Data rate:             {achieved_rate:.2f} MB/s achieved, {required_rate:.2f} MB/s required")
+        print(f"Read time  (ms):       mean {t_read.mean()*1e3:.3f}  max {t_read.max()*1e3:.3f}")
+        print(f"Send time  (ms):       mean {t_send.mean()*1e3:.3f}  max {t_send.max()*1e3:.3f}")
+        print(f"Loop busy (% period):  mean {busy.mean()*100:.1f}  p99 {np.percentile(busy, 99)*100:.1f}  max {busy.max()*100:.1f}")
+        print(f"Packets over budget:   {int(np.sum(busy > 1))}")
+        print(f"Overwritten reads:     {overwritten}")
+        print(f"Skipped half-buffers:  {skipped}")
+        print("════════════════════════════════════════════════════════════")
