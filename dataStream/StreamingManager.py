@@ -75,7 +75,7 @@ class StreamingManager():
         '''
         # client.start_time
         cli = Client(self.config)
-        print(f"Streaming for {self.config.streaming_time} seconds, starting at {cli.start_time}")
+        print(f"Streaming for {self.config.streaming_time} seconds, starting at {cli.time[0:2]}:{cli.time[2:4]}:{cli.time[4:6]}")
 
         client_socket = self.connect_socket_client()
         client_socket.sendall(f"{server_test}\n".encode())

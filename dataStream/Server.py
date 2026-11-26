@@ -460,7 +460,8 @@ class Server():
         
 
     # TODO CLEAN THIS UP! (ideally deal with 1 or 2 channels more elegantly)
-    def stream_DMA(self):
+    # Old stream_DMA()
+    # def stream_DMA(self):
         '''
         Start DMA, and continously stream ADC data to client until the specified number of packets has been sent.
 
@@ -501,7 +502,7 @@ class Server():
                     interleaved_data[0::2] = self.data_CH1
                     interleaved_data[1::2] = self.data_CH2
                     # send data from both channels
-                    self.conn.sendall(interleaved_data.tobytes())
+                    self.conn.sendall(interleaved_data)
                 
                     
                     packets_sent += 1
@@ -532,10 +533,122 @@ class Server():
                     self.data_CH1 = self.read_half_buffer(channel, pStart[prev_half])
                         
                     # send data from both channels
-                    self.conn.sendall(self.data_CH1.tobytes())
+                    self.conn.sendall(self.data_CH1)
 
                     packets_sent += 1
 
                     prev_half = current_half
 
         print("Streaming completed")
+
+    # new stream_DMA
+    def stream_DMA(self):
+        '''
+        Continuously stream ADC data to the client until packets_to_send half-buffers have been sent.
+        One packet = one half-buffer per active channel (interleaved if both channels are active).
+
+        Records per-packet read/send times and detects:
+          - overwritten reads: write pointer already back in the half just read when the read finished
+          - skipped halves:    gap between detected half-boundary crossings > 1.5 half-buffer periods
+        A summary is printed when streaming completes.
+        '''
+
+        if self.conn is None:
+            print("Error: no client connection.")
+            return
+
+        cfg = self.config
+        N = cfg.samples_in_ADC_buffer
+        H = cfg.samples_in_ADC_half_buffer
+        n_packets = int(cfg.packets_to_send)
+
+        channels = [ch for ch, on in zip([rp.RP_CH_1, rp.RP_CH_2], cfg.ADC_channel_status) if on]
+        ref_ch = channels[0]
+        n_ch = len(channels)
+        interleaved = np.zeros(2*H, dtype=np.int16) if n_ch == 2 else None
+
+        # timing budget
+        T_half = H * cfg.dec_ADC / 125e6
+        packet_bytes = n_ch * 2 * H
+
+        # statistics
+        t_read = np.zeros(n_packets)
+        t_send = np.zeros(n_packets)
+        overwritten = 0
+        skipped = 0
+        t_first_flip = None
+        t_prev_flip = None
+
+        # half-buffer start positions (same for both channels)
+        start_pos = rp.rp_AcqAxiGetWritePointerAtTrig(ref_ch)[1]
+        pStart = [start_pos, (start_pos + H) % N]
+
+        prev_half = 0
+        packets_sent = 0
+
+        while packets_sent < n_packets:
+            current_pos = rp.rp_AcqAxiGetWritePointer(ref_ch)[1]
+            current_half = ((current_pos - start_pos) % N) > H
+
+            if current_half == prev_half:
+                continue
+
+            # ----- half-boundary crossed -----
+            t0 = perf_counter()
+            if t_first_flip is None:
+                t_first_flip = t0
+            elif t0 - t_prev_flip > 1.5 * T_half:
+                skipped += int(round((t0 - t_prev_flip) / T_half)) - 1
+            t_prev_flip = t0
+
+            # read
+            data = [self.read_half_buffer(ch, pStart[prev_half]) for ch in channels]
+            t1 = perf_counter()
+
+            # was the half we just read already being overwritten?
+            pos_after = rp.rp_AcqAxiGetWritePointer(ref_ch)[1]
+            if (((pos_after - start_pos) % N) > H) == prev_half:
+                overwritten += 1
+
+            # send
+            if n_ch == 2:
+                interleaved[0::2] = data[0]
+                interleaved[1::2] = data[1]
+                self.conn.sendall(interleaved)
+            else:
+                self.conn.sendall(data[0])
+            t2 = perf_counter()
+
+            t_read[packets_sent] = t1 - t0
+            t_send[packets_sent] = t2 - t1
+            packets_sent += 1
+            prev_half = current_half
+
+        t_end = perf_counter()
+        print("Streaming completed")
+        self.print_stream_stats(t_read, t_send, T_half, packet_bytes, H,
+                                t_end - t_first_flip, overwritten, skipped)
+
+    def print_stream_stats(self, t_read, t_send, T_half, packet_bytes, H, elapsed, overwritten, skipped):
+        '''
+        Print a summary of streaming performance.
+        '''
+        n = len(t_read)
+        busy = (t_read + t_send) / T_half
+        required_rate = packet_bytes / T_half / 1e6
+        achieved_rate = n * packet_bytes / elapsed / 1e6 if elapsed > 0 else float('nan')
+
+        print("════════════════════════════════════════════════════════════")
+        print("Streaming Stats")
+        print("────────────────────────────────────────────────────────────")
+        print(f"Decimation:            {self.config.dec_ADC}  ({125e6/self.config.dec_ADC/1e6:.3f} MS/s)")
+        print(f"Half-buffer:           {H} samples, {packet_bytes} bytes/packet, period {T_half*1e3:.3f} ms")
+        print(f"Packets sent:          {n} in {elapsed:.2f} s")
+        print(f"Data rate:             {achieved_rate:.2f} MB/s achieved, {required_rate:.2f} MB/s required")
+        print(f"Read time  (ms):       mean {t_read.mean()*1e3:.3f}  max {t_read.max()*1e3:.3f}")
+        print(f"Send time  (ms):       mean {t_send.mean()*1e3:.3f}  max {t_send.max()*1e3:.3f}")
+        print(f"Loop busy (% period):  mean {busy.mean()*100:.1f}  p99 {np.percentile(busy, 99)*100:.1f}  max {busy.max()*100:.1f}")
+        print(f"Packets over budget:   {int(np.sum(busy > 1))}")
+        print(f"Overwritten reads:     {overwritten}")
+        print(f"Skipped half-buffers:  {skipped}")
+        print("════════════════════════════════════════════════════════════")

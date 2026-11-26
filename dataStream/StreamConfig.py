@@ -127,7 +127,7 @@ class StreamConfig:
             if fits.size>0:
                 self.samples_in_ADC_half_buffer = int(fits[0])
             else:
-                self.samples_in_ADC_half_buffer = int(fits[-1])
+                self.samples_in_ADC_half_buffer = int(possible_sizes[-1])
 
 
             self.samples_in_ADC_buffer = 2*self.samples_in_ADC_half_buffer
