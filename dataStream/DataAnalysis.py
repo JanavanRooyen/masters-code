@@ -75,6 +75,7 @@ class DataAnalysis():
         # streaming
         self.streaming_time = v['streaming']['streaming_time_seconds']
         self.total_packets_sent = v['streaming']['streaming_time_packets']
+        self.channel_layout = v['streaming'].get('channel_layout', 'interleaved')
 
         # file manager
         self.chunk_time = v['file_manager']['chunk_time_seconds']
@@ -207,8 +208,15 @@ class DataAnalysis():
 
         # split data according to ADC channel states
         if self.ADC_channel_status[0] and self.ADC_channel_status[1]:
-            ch1_data = data[0::2]
-            ch2_data = data[1::2]
+            if self.channel_layout == 'blocked':
+                # packets are [CH1 x H][CH2 x H]; files contain whole packets only
+                H = int(self.samples_in_ADC_half_buffer)
+                blocks = data[:len(data) // (2*H) * 2*H].reshape(-1, 2, H)
+                ch1_data = blocks[:, 0, :].ravel()
+                ch2_data = blocks[:, 1, :].ravel()
+            else:
+                ch1_data = data[0::2]
+                ch2_data = data[1::2]
         elif self.ADC_channel_status[0]:
             ch1_data = data
             ch2_data = None

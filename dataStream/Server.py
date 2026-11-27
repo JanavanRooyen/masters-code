@@ -649,7 +649,7 @@ class Server():
         channels = [ch for ch, on in zip([rp.RP_CH_1, rp.RP_CH_2], cfg.ADC_channel_status) if on]
         ref_ch = channels[0]
         n_ch = len(channels)
-        interleaved = np.zeros(2*H, dtype=np.int16) if n_ch == 2 else None
+        # interleaved = np.zeros(2*H, dtype=np.int16) if n_ch == 2 else None
 
         # timing budget
         T_half = H * cfg.dec_ADC / 125e6
@@ -694,15 +694,10 @@ class Server():
             if (((pos_after - start_pos) % N) > H) == prev_half:
                 overwritten += 1
 
-            # send
-            if n_ch == 2:
-                interleaved[0::2] = data[0]
-                interleaved[1::2] = data[1]
-                self.conn.sendall(interleaved)
-            else:
-                self.conn.sendall(data[0])
+            # send: one block per channel, back to back -> packet = [CH1 x H][CH2 x H]
+            for d in data:
+                self.conn.sendall(d)
             t2 = perf_counter()
-
             t_read[packets_sent] = t1 - t0
             t_send[packets_sent] = t2 - t1
             packets_sent += 1

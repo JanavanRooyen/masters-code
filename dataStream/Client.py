@@ -75,7 +75,8 @@ class Client():
             },
             "streaming": {
                 "streaming_time_seconds": self.config.streaming_time,
-                "streaming_time_packets": self.config.packets_to_send
+                "streaming_time_packets": self.config.packets_to_send,
+                "channel_layout": "blocked"
             },
             "ais":{
                 "IP": self.config.aisIP,

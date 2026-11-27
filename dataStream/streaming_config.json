@@ -22,7 +22,7 @@
         "port": 65433
     },
     "memory": {
-        "ADC_buffer_size_bytes": 16777216
+        "ADC_buffer_size_bytes": 33554432
     },
     "file_manager": {
         "chunk_time_seconds": 5
