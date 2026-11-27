@@ -54,8 +54,8 @@ from DataAnalysis import DataAnalysis
 # =============================================================================
 # DIRECTORIES  (change these to move where things are saved)
 # =============================================================================
-NPY_DIR = Path('dataStream/data/PSU_noiseComparisons')   # .npy and .svg files
-CSV_DIR = Path('/home/jana/masters/latex/thesis/figs/ch6/noiseComparison')  # .csv files for LaTeX
+NPY_DIR = Path('dataStream/data/highSample_adcMeasurements')   # .npy and .svg files
+CSV_DIR = Path('dataStream/data/highSample_adcMeasurements')  # .csv files for LaTeX
 NPY_TO_CSV_SCRIPT = Path('npy_to_csv.py')
 
 
@@ -238,6 +238,10 @@ DATASETS = {
     'minTx-midRx_lpf_control_warmRP-coldConv':       Dataset('2026-11-03_144630','minTx_medRx/lpf_control_warmRP-coldConv'),
 
     'minTx-midRx_lpf_42dB':       Dataset('2026-11-03_150632','minTx_medRx/lpf_42dB'),
+
+    'highSample_adc_tsweep0p5_dec32': Dataset('2026-11-27_105224', 'highSample_adcMeasurements'),
+    'highSample_adc_tsweep524u_dec8': Dataset('2026-11-27_105502', 'highSample_adcMeasurements'),
+    'highSample_adc_tsweep524u_dec16': Dataset('2026-11-27_114546', 'highSample_adcMeasurements'),
 }
 
 OUTPUT_TYPES = ('raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd')
@@ -281,16 +285,17 @@ def source_tag(source: str, dwell) -> str:
 # =============================================================================
 # RUN CONFIG  (used when running from VS Code / with no terminal arguments)
 # =============================================================================
-DATASET = 'PSU-noise_LM317_final'
-OUTPUTS = ['raw']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
+DATASET = 'highSample_adc_tsweep0p5_dec32'
+OUTPUTS = ['range_dBFS']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
 RANGE_SOURCE = 'zeroDopp'     # 'chirp' (single chirp) or 'zeroDopp' (rd_mat zero-Doppler row)
 CHIRP_INDEX = 0             # which chirp (row of sb_mat) to use when RANGE_SOURCE = 'chirp'
 DWELL = None                     # dwell passed to hdf5_to_rd; None = default
 DBC_REF_FREQ = 4700           # beat frequency [Hz] used as 0 dBc reference
-ADC_FULL_SCALE = 2**14        # full-scale ADC amplitude in counts (14-bit signed), used for dBFS
+ADC_FULL_SCALE = 2**13        # full-scale ADC amplitude in counts (14-bit signed), used for dBFS
 RAW_SAMPLES = 3072            # number of raw samples to save
 ZEROPAD = 2                   # zero-pad factor, used in filenames only
 FSTRET = 5000                 # first-return value, used in filenames only
+CH = 1
 FILENAMES = {}                # exact names override the templates, e.g. {'range_dB': 'my_range_line'}
 
 # =============================================================================
@@ -340,14 +345,14 @@ def save_xy(stem: str, x_name: str, x, y_name: str, y, npy_dir: Path, csv_dir: P
 # =============================================================================
 # COMPUTE
 # =============================================================================
-def compute_range_line(d: DataAnalysis, source: str = 'chirp', dwell=None, chirp_index: int = CHIRP_INDEX):
+def compute_range_line(d: DataAnalysis, source: str = 'chirp', dwell=None, chirp_index: int = CHIRP_INDEX, ch=0):
     """
     Return (beat frequency axis, range line in dB, N_integrated).
 
     N_integrated is the number of chirps coherently summed into the line:
     1 for a single chirp, the number of slow-time rows for the zero-Doppler row.
     """
-    sb_mat, rd_mat = d.hdf5_to_rd(dwell=dwell)
+    sb_mat, rd_mat = d.hdf5_to_rd(dwell=dwell, ch=ch)
     N_slow = np.shape(sb_mat)[0]
     wait = True
 
@@ -432,6 +437,7 @@ def main(dataset: str = DATASET,
          raw_samples: int = RAW_SAMPLES,
          zero_pad=ZEROPAD,
          first_return=FSTRET,
+         ch=CH,
          chirp_index: int = CHIRP_INDEX,
          adc_full_scale: float = ADC_FULL_SCALE):
 
@@ -460,7 +466,7 @@ def main(dataset: str = DATASET,
 
     # Compute the range line once and reuse it for dB, dBc and dBFS
     if any(o in outputs for o in RANGE_OUTPUTS):
-        f, y_dB, N_integrated = compute_range_line(d, source=source, dwell=dwell, chirp_index=chirp_index)
+        f, y_dB, N_integrated = compute_range_line(d, source=source, dwell=dwell, chirp_index=chirp_index, ch=ch)
         if 'range_dB' in outputs:
             print("Saving range_dB")
             save_range_dB(f, y_dB, stem('range_dB'), npy_dir, csv_dir)

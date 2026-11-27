@@ -1,7 +1,7 @@
 {
     "ADC": {
-        "adc_decimation": 32,
-        "channel_state_1": 1,
+        "adc_decimation": 8,
+        "channel_state_1": 0,
         "channel_state_2": 1,
         "trigger_level": 0
     },
@@ -15,7 +15,7 @@
     },
     "chirp": {  
         "bandwidth": 100000,
-        "sweep_time": 0.536
+        "sweep_time": 0.000524
     },
     "socket": {
         "IP": "192.168.100.42",
@@ -25,10 +25,10 @@
         "ADC_buffer_size_bytes": 33554432
     },
     "file_manager": {
-        "chunk_time_seconds": 5
+        "chunk_time_seconds": 30
     },
     "streaming": {
-        "streaming_time_seconds": 5
+        "streaming_time_seconds": 30
     },
     "ais":{
         "IP": "192.168.100.43",
