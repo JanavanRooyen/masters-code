@@ -1,7 +1,7 @@
 {
     "ADC": {
-        "adc_decimation": 8,
-        "channel_state_1": 0,
+        "adc_decimation": 16,
+        "channel_state_1": 1,
         "channel_state_2": 1,
         "trigger_level": 0
     },
@@ -22,13 +22,13 @@
         "port": 65433
     },
     "memory": {
-        "ADC_buffer_size_bytes": 33554432
+        "ADC_buffer_size_bytes": 262144
     },
     "file_manager": {
-        "chunk_time_seconds": 30
+        "chunk_time_seconds": 10
     },
     "streaming": {
-        "streaming_time_seconds": 30
+        "streaming_time_seconds": 180
     },
     "ais":{
         "IP": "192.168.100.43",
