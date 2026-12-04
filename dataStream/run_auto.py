@@ -3,7 +3,7 @@
 import builtins, runpy, sys
 import matplotlib.pyplot as plt
 
-YES_COUNT = 1
+YES_COUNT = 4
 SHOW_SECONDS = 5          # how long each figure stays open (0 = close immediately)
 answers = iter(["y"] * YES_COUNT + ["n"])
 

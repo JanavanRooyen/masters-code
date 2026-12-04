@@ -6,6 +6,7 @@ import matplotlib.pyplot as plt
 plt.style.use('thesis.mplstyle')
 import json
 import scipy
+import scipy.fft
 
 class DataAnalysis():
 
@@ -416,8 +417,175 @@ class DataAnalysis():
         plt.plot(self.range_axis[1:50], 20*np.log10(abs(mat[slowTime, 1:50])))
 
     ###############################
-    # Quick Look Processor
+    # Streaming (memory-bounded) processing
     ###############################
 
+    def _sorted_bin_files(self):
+        '''
+        Return all binary files for this capture, sorted by file counter.
+        (os.listdir returns files in arbitrary order, so they must be sorted.)
+        '''
+        folder = Path(self.filepath_template).parent
+        stem = Path(self.filepath_template).name
+        files = sorted(folder.glob(f"{stem}_*.bin"), key=lambda p: int(p.stem[-4:]))
+        if not files:
+            raise FileNotFoundError(f"No binary files matching {stem}_*.bin in {folder}")
+        return files
+
+    def _estimate_total_chirps(self, files):
+        '''Upper bound on the number of chirps per channel, from file sizes.'''
+        n_ch = int(bool(self.ADC_channel_status[0])) + int(bool(self.ADC_channel_status[1]))
+        total_bytes = sum(p.stat().st_size for p in files)
+        samples_per_ch = total_bytes // 2 // n_ch          # int16 = 2 bytes
+        return samples_per_ch // self.total_chirp_samples
+
+    def _range_gate_indices(self):
+        r0 = np.searchsorted(self.range_axis, self.range_min_view, side='left')
+        r1 = np.searchsorted(self.range_axis, self.range_max_view, side='left')
+        r1 = max(r1, r0 + 1)
+        return int(r0), int(min(r1, len(self.range_axis)))
+
+    def _doppler_gate_indices(self, doppler_axis):
+        d0 = np.searchsorted(doppler_axis, self.doppler_min_view, side='left')
+        d1 = np.searchsorted(doppler_axis, self.doppler_max_view, side='left')
+        if d1 <= d0:
+            raise ValueError(f"Empty Doppler gate [{d0}:{d1}]. Check qlp_config.json.")
+        return int(d0), int(d1)
+
+    def iter_chirp_blocks(self, ch=0, max_chirps=None):
+        '''
+        Generator: read the binary files one at a time, in order, and yield
+        int16 arrays of shape (n_chirps, total_chirp_samples).
+
+        Samples left over at the end of a file (a partial chirp) are carried
+        into the next file, so chirp alignment matches the concatenated data.
+        '''
+        L = self.total_chirp_samples
+        leftover = np.empty(0, dtype=np.int16)
+        n_out = 0
+
+        for path in self._sorted_bin_files():
+            ch1, ch2 = self.read_bin(int(path.stem[-4:]))
+            data = ch1 if ch == 0 else ch2
+            if data is None:
+                raise ValueError(f"Channel {ch+1} is disabled in this capture.")
+
+            if leftover.size:
+                data = np.concatenate((leftover, data))
+
+            n = data.size // L
+            if max_chirps is not None:
+                n = min(n, max_chirps - n_out)
+            if n > 0:
+                yield data[:n*L].reshape(n, L)
+                n_out += n
+            if max_chirps is not None and n_out >= max_chirps:
+                return
+
+            leftover = data[n*L:].copy()
+
+    def _range_fft_block(self, block, window, r0, r1):
+        '''
+        Range-gate (fast time), remove DC, window and FFT a block of chirps.
+        Returns complex64 (n_chirps, r1-r0), keeping only the range bins in view.
+        '''
+        x = block[:, self.N_start:self.N_stop].astype(np.float32)
+        x -= x.mean(axis=1, keepdims=True)     # per-chirp DC removal
+        x *= window
+        spec = scipy.fft.rfft(x, n=self.N_data*self.zero_pad_factor, axis=1, workers=-1)
+        return spec[:, r0:r1]
+
+    def stream_to_rd(self, ch=0, dwell=None, row_chunk=256, verbose=True):
+        '''
+        Range-Doppler map over ALL the data (or the first `dwell` seconds),
+        read straight from the binary files. No HDF5 file is needed.
+
+        Memory is kept down by:
+          * reading one binary file at a time (int16),
+          * keeping only range bins within [range_min_view, range_max_view],
+          * using complex64 instead of complex128,
+          * doing the Doppler FFT a few range bins at a time and keeping only
+            the Doppler bins within [doppler_min_view, doppler_max_view].
+
+        Returns
+        -------
+        rd            complex64 (N_doppler_gated, N_range_gated)   (already gated)
+        range_axis    gated range axis (m)
+        doppler_axis  gated Doppler axis (Hz)
+        '''
+        files = self._sorted_bin_files()
+        N_max = self._estimate_total_chirps(files)
+        if dwell is not None:
+            N_max = min(N_max, int(dwell // self.sweep_time))
+
+        r0, r1 = self._range_gate_indices()
+        Nr = r1 - r0
+
+        # Slow-time matrix stored transposed (range, slow time) so each range
+        # bin's slow-time series is contiguous for the Doppler FFT.
+        if verbose:
+            print(f"Chirps: {N_max}, range bins kept: {Nr}, "
+                  f"slow-time matrix: {Nr*N_max*8/1e9:.2f} GB (complex64)")
+        mat = np.empty((Nr, N_max), dtype=np.complex64)
+
+        window = np.blackman(self.N_data).astype(np.float32)
+        n_filled = 0
+        for block in self.iter_chirp_blocks(ch, max_chirps=N_max):
+            n = block.shape[0]
+            mat[:, n_filled:n_filled+n] = self._range_fft_block(block, window, r0, r1).T
+            n_filled += n
+
+        N_slow = n_filled
+        doppler_axis = self.get_doppler_axis(N_slow)
+        d0, d1 = self._doppler_gate_indices(doppler_axis)
+
+        rd = np.empty((d1 - d0, Nr), dtype=np.complex64)
+        for i in range(0, Nr, row_chunk):
+            s = scipy.fft.fft(mat[i:i+row_chunk, :N_slow], axis=1, workers=-1)
+            s = np.fft.fftshift(s, axes=1)
+            rd[:, i:i+row_chunk] = s[:, d0:d1].T
+        del mat
+
+        return rd, self.range_axis[r0:r1], doppler_axis[d0:d1], self.f_beat_axis[r0:r1]
+
+    def stream_to_rd_plot(self, ch=0, dwell=None, im=None, fig=None, ax=None):
+        '''
+        stream_to_rd + dB normalisation + plot. Replacement for hdf5_to_rd_plot.
+        '''
+        rd, range_ax, dopp_ax = self.stream_to_rd(ch=ch, dwell=dwell)
+        rd_dB_norm = self.normalise_dynamic_range(self.convert_to_magnitude(rd))
+        return self.view_rd(rd_dB_norm, range_ax, dopp_ax, im=im, fig=fig, ax=ax)
+
+    def iter_rd_frames(self, ch=0, dwell=1.0):
+        '''
+        Generator: yield one gated range-Doppler map per `dwell` seconds of data
+        (coherent processing intervals), streaming through all the files.
+        Memory use depends only on `dwell`, not on the total capture length.
+
+        Yields (rd, range_axis_gated, doppler_axis_gated, t_start_seconds)
+        '''
+        N = int(round(dwell / self.sweep_time))
+        r0, r1 = self._range_gate_indices()
+        doppler_axis = self.get_doppler_axis(N)
+        d0, d1 = self._doppler_gate_indices(doppler_axis)
+        range_ax, dopp_ax = self.range_axis[r0:r1], doppler_axis[d0:d1]
+
+        window = np.blackman(self.N_data).astype(np.float32)
+        buf = np.empty((N, r1 - r0), dtype=np.complex64)
+        fill, frame = 0, 0
+
+        for block in self.iter_chirp_blocks(ch):
+            spec = self._range_fft_block(block, window, r0, r1)
+            pos = 0
+            while pos < spec.shape[0]:
+                take = min(N - fill, spec.shape[0] - pos)
+                buf[fill:fill+take] = spec[pos:pos+take]
+                fill += take
+                pos += take
+                if fill == N:
+                    rd = np.fft.fftshift(scipy.fft.fft(buf, axis=0, workers=-1), axes=0)[d0:d1]
+                    yield rd, range_ax, dopp_ax, frame * N * self.sweep_time
+                    fill = 0
+                    frame += 1
    
 

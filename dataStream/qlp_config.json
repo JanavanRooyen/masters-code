@@ -1,12 +1,12 @@
 {
     "range": {
-        "first_return": 0,
+        "first_return": 5000,
         "min_view": 0,
-        "max_view": 50000
+        "max_view": 1600000
     }, 
     "doppler":  {
-        "min_view": -1,
-        "max_view": 1
+        "min_view": -1000,
+        "max_view": 1000
     },
     "plot": {
         "dynamic_range_dB": 45,

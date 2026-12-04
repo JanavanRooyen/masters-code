@@ -51,13 +51,6 @@ from utils import *  # noqa: F401,F403
 from DataAnalysis import DataAnalysis
 
 
-# =============================================================================
-# DIRECTORIES  (change these to move where things are saved)
-# =============================================================================
-NPY_DIR = Path('dataStream/data/highSample_adcMeasurements')   # .npy and .svg files
-CSV_DIR = Path('dataStream/data/highSample_adcMeasurements')  # .csv files for LaTeX
-NPY_TO_CSV_SCRIPT = Path('npy_to_csv.py')
-
 
 # =============================================================================
 # DATASETS  (add a new measurement with one line)
@@ -242,7 +235,50 @@ DATASETS = {
     'highSample_adc_tsweep0p5_dec32': Dataset('2026-11-27_105224', 'highSample_adcMeasurements'),
     'highSample_adc_tsweep524u_dec8': Dataset('2026-11-27_105502', 'highSample_adcMeasurements'),
     'highSample_adc_tsweep524u_dec16': Dataset('2026-11-27_114546', 'highSample_adcMeasurements'),
+
+    'fl16_control1_1' : Dataset('2026-12-03_162447', 'final_loopback_16/control'),
+    'fl16_control1_2' : Dataset('2026-12-03_162750', 'final_loopback_16/control'),
+    'fl16_control1_3' : Dataset('2026-12-03_163051', 'final_loopback_16/control'),
+    'fl16_control1_4' : Dataset('2026-12-03_163351', 'final_loopback_16/control'),
+    'fl16_control1_5' : Dataset('2026-12-03_163651', 'final_loopback_16/control'),
+
+    'fl16_control2_1' : Dataset('2026-12-03_180423', 'final_loopback_16/control_2'),
+    'fl16_control2_2' : Dataset('2026-12-03_180728', 'final_loopback_16/control_2'),
+    'fl16_control2_3' : Dataset('2026-12-03_181029', 'final_loopback_16/control_2'),
+    'fl16_control2_4' : Dataset('2026-12-03_181329', 'final_loopback_16/control_2'),
+    'fl16_control2_5' : Dataset('2026-12-03_181629', 'final_loopback_16/control_2'),
+
+    'fl16_3dB1_1' : Dataset('2026-12-03_165100', 'final_loopback_16/3dB'),
+    'fl16_3dB1_2' : Dataset('2026-12-03_165403', 'final_loopback_16/3dB'),
+    'fl16_3dB1_3' : Dataset('2026-12-03_165703', 'final_loopback_16/3dB'),
+    'fl16_3dB1_4' : Dataset('2026-12-03_170004', 'final_loopback_16/3dB'),
+    'fl16_3dB1_5' : Dataset('2026-12-03_170304', 'final_loopback_16/3dB'),
+
+    'fl16_3dB2_1' : Dataset('2026-12-03_174729', 'final_loopback_16/3dB_2'),
+    'fl16_3dB2_2' : Dataset('2026-12-03_175032', 'final_loopback_16/3dB_2'),
+    'fl16_3dB2_3' : Dataset('2026-12-03_175332', 'final_loopback_16/3dB_2'),
+    'fl16_3dB2_4' : Dataset('2026-12-03_175633', 'final_loopback_16/3dB_2'),
+    'fl16_3dB2_5' : Dataset('2026-12-03_175933', 'final_loopback_16/3dB_2'),
+
+    'fl16_5dB1_1' : Dataset('2026-12-03_170849', 'final_loopback_16/5dB'),
+    'fl16_5dB1_2' : Dataset('2026-12-03_171152', 'final_loopback_16/5dB'),
+    'fl16_5dB1_3' : Dataset('2026-12-03_171452', 'final_loopback_16/5dB'),
+    'fl16_5dB1_4' : Dataset('2026-12-03_171752', 'final_loopback_16/5dB'),
+    'fl16_5dB1_5' : Dataset('2026-12-03_172053', 'final_loopback_16/5dB'),
+
+    'fl16_5dB2_1' : Dataset('2026-12-03_173052', 'final_loopback_16/5dB_2'),
+    'fl16_5dB2_2' : Dataset('2026-12-03_173355', 'final_loopback_16/5dB_2'),
+    'fl16_5dB2_3' : Dataset('2026-12-03_173655', 'final_loopback_16/5dB_2'),
+    'fl16_5dB2_4' : Dataset('2026-12-03_173955', 'final_loopback_16/5dB_2'),
+    'fl16_5dB2_5' : Dataset('2026-12-03_174256', 'final_loopback_16/5dB_2'),
 }
+
+# =============================================================================
+# DIRECTORIES  (change these to move where things are saved)
+# =============================================================================
+NPY_DIR = Path('dataStream/data/final_loopback_16/npy')   # .npy and .svg files
+CSV_DIR = Path('dataStream/data/final_loopback_16/csv')  # .csv files for LaTeX
+NPY_TO_CSV_SCRIPT = Path('npy_to_csv.py')        
 
 OUTPUT_TYPES = ('raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd')
 RANGE_OUTPUTS = ('range_dB', 'range_dBc', 'range_dBFS')   # outputs that need the range line
@@ -285,17 +321,17 @@ def source_tag(source: str, dwell) -> str:
 # =============================================================================
 # RUN CONFIG  (used when running from VS Code / with no terminal arguments)
 # =============================================================================
-DATASET = 'highSample_adc_tsweep0p5_dec32'
+DATASET = 'fl16_control1_1'
 OUTPUTS = ['range_dBFS']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
 RANGE_SOURCE = 'zeroDopp'     # 'chirp' (single chirp) or 'zeroDopp' (rd_mat zero-Doppler row)
 CHIRP_INDEX = 0             # which chirp (row of sb_mat) to use when RANGE_SOURCE = 'chirp'
-DWELL = None                     # dwell passed to hdf5_to_rd; None = default
+DWELL = 0.01                     # dwell passed to hdf5_to_rd; None = default
 DBC_REF_FREQ = 4700           # beat frequency [Hz] used as 0 dBc reference
 ADC_FULL_SCALE = 2**13        # full-scale ADC amplitude in counts (14-bit signed), used for dBFS
 RAW_SAMPLES = 3072            # number of raw samples to save
-ZEROPAD = 2                   # zero-pad factor, used in filenames only
+ZEROPAD = 1                   # zero-pad factor, used in filenames only
 FSTRET = 5000                 # first-return value, used in filenames only
-CH = 1
+CH = 0
 FILENAMES = {}                # exact names override the templates, e.g. {'range_dB': 'my_range_line'}
 
 # =============================================================================
@@ -352,8 +388,13 @@ def compute_range_line(d: DataAnalysis, source: str = 'chirp', dwell=None, chirp
     N_integrated is the number of chirps coherently summed into the line:
     1 for a single chirp, the number of slow-time rows for the zero-Doppler row.
     """
-    sb_mat, rd_mat = d.hdf5_to_rd(dwell=dwell, ch=ch)
-    N_slow = np.shape(sb_mat)[0]
+    # sb_mat, rd_mat = d.stream_to_rd(dwell=dwell, ch=ch)
+    rd_mat, range_ax, dopp_ax, f_beat_axis = d.stream_to_rd(dwell=dwell, ch=ch)
+    if len(dopp_ax) < 2:
+            raise ValueError("Doppler view holds fewer than 2 bins; widen it in qlp_config.json.")
+    # N_slow = np.shape(sb_mat)[0]
+    N_slow = np.shape(rd_mat)[0]
+    sb_mat = None
     wait = True
 
     if source == 'chirp':
@@ -362,15 +403,15 @@ def compute_range_line(d: DataAnalysis, source: str = 'chirp', dwell=None, chirp
         line = sb_mat[chirp_index][:]
         N_integrated = 1
     elif source == 'zeroDopp':
-        r = np.shape(rd_mat)[0] // 2
+        r = int(np.argmin(np.abs(dopp_ax)))
         line = rd_mat[r][:]
-        N_integrated = N_slow
+        N_integrated = int(round(1.0 / ((dopp_ax[1] - dopp_ax[0]) * d.sweep_time)))
     else:
         raise ValueError(f"source must be one of {RANGE_SOURCES}, got '{source}'")
 
     y_dB = 20 * np.log10(np.abs(line) + 1e-10)
     del sb_mat, rd_mat
-    return d.f_beat_axis, y_dB, N_integrated
+    return f_beat_axis, y_dB, N_integrated
 
 
 def to_dBc(f, y_dB, ref_freq: float):
