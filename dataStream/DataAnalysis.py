@@ -1,19 +1,62 @@
+"""
+DataAnalysis: load and process FMCW radar captures from the Red Pitaya data stream.
+
+See DataAnalysis.md in this folder for a usage guide with examples.
+"""
+
 import numpy as np
 import h5py
 import os
 from pathlib import Path
 import matplotlib.pyplot as plt
+# NOTE: this path is relative to the folder you run Python from, so the style
+# file must be reachable from there.
 plt.style.use('thesis.mplstyle')
 import json
 import scipy
 import scipy.fft
 
 class DataAnalysis():
+    '''
+    Load one streamed radar capture and turn it into range / range-Doppler maps.
+
+    A capture lives in its own folder next to this file::
+
+        data/[<sub_dir>/]<filename_template>/
+            <filename_template>.json        capture settings (written while streaming)
+            <filename_template>_0000.bin    raw ADC samples, one file per chunk
+            <filename_template>_0001.bin
+            ...
+            <filename_template>.hdf5        optional, made by create_hdf5()
+
+    Processing settings (range/Doppler view limits, plot size, zero padding)
+    are read from qlp_config.json, which sits next to this file.
+
+    There are three ways to get a range-Doppler map:
+      * bin_to_rd / bin_to_rd_plot       one binary file (quick look)
+      * hdf5_to_rd / hdf5_to_rd_plot     whole capture, via an HDF5 file
+                                         (loads everything into memory)
+      * stream_to_rd / stream_to_rd_plot whole capture, read file by file
+                                         (memory-bounded, no HDF5 needed)
+    and iter_rd_frames yields one map per `dwell` seconds.
+
+    Channel arguments: ch=0 means ADC channel 1, ch=1 means ADC channel 2.
+    '''
 
     def __init__(self, filename_template, sub_dir = None):
+        '''
+        Parameters
+        ----------
+        filename_template : str
+            Name of the capture, e.g. the "<date>_<time>" stem shared by its
+            folder and files.
+        sub_dir : str, optional
+            Sub-folder of data/ that contains the capture folder.
+        '''
         self.dir = Path(__file__).parent
         self.filename_template = filename_template
 
+        # filepath_template: full path without the "_0000.bin" / ".json" ending
         if sub_dir is not None:
             self.filepath_template = str((self.dir/'data'/sub_dir/filename_template/filename_template).resolve())
             self.hdf5_filename = str((self.dir/'data'/sub_dir/self.filename_template/f"{self.filename_template}.hdf5").resolve())
@@ -27,48 +70,51 @@ class DataAnalysis():
         # ────────────────────────────────────────────────────────────
         # ----- Radar Parameters -----
         # ────────────────────────────────────────────────────────────
-        self.chirp_rate = self.bandwidth/self.sweep_time
-        self.fs = 125e6/self.dec_ADC
-        self.total_chirp_samples = int(self.sweep_time * self.fs)
+        self.chirp_rate = self.bandwidth/self.sweep_time               # Hz/s
+        self.fs = 125e6/self.dec_ADC                                   # ADC sample rate (Hz); 125 MHz base clock
+        self.total_chirp_samples = int(self.sweep_time * self.fs)      # samples in one chirp
 
-        self.max_range_unamb = self.fs * 3e8/(4*self.chirp_rate)
-        self.R_sweep = 3e8*self.sweep_time/2
+        self.max_range_unamb = self.fs * 3e8/(4*self.chirp_rate)       # max unambiguous range (m), beat freq = fs/2
+        self.R_sweep = 3e8*self.sweep_time/2                           # range travelled in one sweep time (m)
 
-        self.N_start = int(2*self.range_first_return*125e6/(3e8*self.dec_ADC))
-        self.N_stop = self.total_chirp_samples
-        self.N_data = self.N_stop - self.N_start
+        # Fast-time range gate: drop samples before the first return arrives
+        self.N_start = int(2*self.range_first_return*125e6/(3e8*self.dec_ADC))  # first sample kept
+        self.N_stop = self.total_chirp_samples                                  # last sample kept (exclusive)
+        self.N_data = self.N_stop - self.N_start                                # samples kept per chirp
 
-        self.t_start = self.N_start * (self.sweep_time/self.total_chirp_samples)
-        self.t_stop = self.N_stop * (self.sweep_time/self.total_chirp_samples)
-        self.data_time = self.t_stop - self.t_start
+        self.t_start = self.N_start * (self.sweep_time/self.total_chirp_samples)  # (s)
+        self.t_stop = self.N_stop * (self.sweep_time/self.total_chirp_samples)    # (s)
+        self.data_time = self.t_stop - self.t_start                               # length of kept window (s)
 
+        # Range resolution (m), allowing for the shortened (gated) window
         self.range_res_calc = 3e8/(2*self.bandwidth) * self.sweep_time/self.data_time
-        
+
         # ────────────────────────────────────────────────────────────
         # ----- Plotting Parameters -----
         # ────────────────────────────────────────────────────────────
-        self.f_beat_axis = np.fft.rfftfreq(self.N_data*self.zero_pad_factor, d=1.0/self.fs)
-        self.range_axis = self.f_beat_axis * 3e8 / (2*self.chirp_rate)
-        self.range_res = self.range_axis[1] - self.range_axis[0]
+        self.f_beat_axis = np.fft.rfftfreq(self.N_data*self.zero_pad_factor, d=1.0/self.fs)  # beat frequency (Hz)
+        self.range_axis = self.f_beat_axis * 3e8 / (2*self.chirp_rate)                       # range (m)
+        self.range_res = self.range_axis[1] - self.range_axis[0]                             # range bin spacing (m)
 
 
     def _load_data_config(self):
+        '''Read the capture's own <filename_template>.json (ADC/DAC/chirp/streaming settings).'''
         filename = self.filepath_template + '.json'
         with open(filename) as f:
             v = json.load(f)
-        
+
         # ADC
         self.dec_ADC = v['ADC']['adc_decimation']
         self.ADC_channel_status = [v['ADC']['channel_state_1'], v['ADC']['channel_state_2']]
         self.trig_lvl = v['ADC']['trigger_level']
-        
+
         # DAC
         self.dec_DAC = v['DAC']['dac_decimation']
         self.DAC_channel_status = [v['DAC']['channel_state_1'], v['DAC']['channel_state_2']]
         self.centre_frequency = v['DAC']['centre_frequency']
         self.output_amplitude = v['DAC']['output_amplitude']
         self.output_type = v['DAC']['output_type']
-        
+
         # chirp
         self.bandwidth = v['chirp']['bandwidth']
         self.sweep_time = v['chirp']['sweep_time']
@@ -85,9 +131,10 @@ class DataAnalysis():
         # memory
         self.samples_in_ADC_half_buffer = v['memory']['ADC_half-buffer_size_samples']
         self.samples_in_DAC_buffer = v['memory']['DAC_buffer_size_samples']
-        
+
 
     def _load_qlp_config(self):
+        '''Read processing/plot settings from qlp_config.json (next to this file).'''
         filename = str((self.dir/'qlp_config.json').resolve())
         with open(filename) as f:
             v = json.load(f)
@@ -106,13 +153,20 @@ class DataAnalysis():
 
         self.zero_pad_factor = v['fft']['zero_pad_factor']
 
-    def get_time_axis(self):
-        pass
+    ###############################
+    # Reading raw data
+    ###############################
 
-    def get_frequency_axis(self):
-        pass
+    def create_hdf5(self):
+        '''
+        Combine all the capture's binary files into one HDF5 file (self.hdf5_filename).
 
-    def create_hd5f(self):
+        The file contains raw_data/rp1/ch1 and raw_data/rp1/ch2 datasets, plus a
+        "config" group whose attributes record the capture settings.
+        Overwrites any existing HDF5 file for this capture.
+        '''
+        # The folder is found by cutting "/<filename_template>" (18 characters)
+        # off filepath_template, so this assumes a 17-character capture name.
         # os.listdir returns files in arbitrary order: sort by file counter so the
         # chunks are concatenated in the order they were captured
         binary_files = sorted((x for x in os.listdir(self.filepath_template[:-18]) if 'bin' in x),
@@ -134,7 +188,7 @@ class DataAnalysis():
             else:
                 ch2_data[pointer:pointer+len(data2)] = data2
                 pointer += len(data2)
-        
+
 
         with h5py.File(self.hdf5_filename, 'w') as f:
             raw_data = f.create_group("raw_data")
@@ -155,6 +209,18 @@ class DataAnalysis():
             config.attrs["samples_in_ADC_half_buffer"] = self.samples_in_ADC_half_buffer
 
     def get_all_data(self, rp=0, ch=0):
+        '''
+        Read one channel from an existing HDF5 file (does not create it).
+
+        Parameters
+        ----------
+        rp : int    Red Pitaya index (only 0 = "rp1" exists at the moment)
+        ch : int    0 = channel 1, 1 = channel 2
+
+        Returns
+        -------
+        np.ndarray  all samples of that channel
+        '''
         redpitayas = ['rp1']
         channels = ['ch1', 'ch2']
 
@@ -164,24 +230,34 @@ class DataAnalysis():
         return data
 
     def view_bin(self, counter, ch=0):
+        '''
+        Plot the raw samples of one binary file (for a quick sanity check).
+
+        Parameters
+        ----------
+        counter : int   file number (the NNNN in <name>_NNNN.bin)
+        ch : int        0 = channel 1, 1 = channel 2
+        '''
         if ch==0:
             data, _ = self.read_bin(counter)
         else:
             _, data = self.read_bin(counter)
-        
+
         plt.figure()
         plt.plot(data)
         plt.show()
 
     def get_numbered_filename(self,file_counter):
         '''
-        get the self.output_file name with the updated numerical value, without updating self.output_file
+        Build the path of a numbered capture file, without its extension.
 
-        Parameters:
-        file_counter (int)      Number to update the value to
+        Parameters
+        ----------
+        file_counter : int  file number, e.g. 3
 
-        Returns:
-        self.output_file (str)  Updated file name
+        Returns
+        -------
+        str   <filepath_template>_NNNN, e.g. ".../<name>_0003"
         '''
         file_counter_str = str(file_counter)
         counter_suffix = ['0', '0', '0', '0']
@@ -190,18 +266,25 @@ class DataAnalysis():
         return output_file
 
     def get_numbered_bin(self, file_counter):
+        '''Path of binary file number `file_counter`, i.e. <filepath_template>_NNNN.bin.'''
         return self.get_numbered_filename(file_counter) + '.bin'
 
     def read_bin(self, file_counter):
         '''
-        Read output binary files from data streaming.
+        Read one binary file from the data stream and split it into channels.
 
-        Parameters:
-        filename (str)   binary file with data
+        The samples are little-endian int16. If both ADC channels were on,
+        they are de-interleaved according to self.channel_layout
+        ('interleaved' or 'blocked').
 
-        Returns:
-        ch1_data (np.arr)   data from channel 1
-        ch2_data (np.arr)   data from channel 2
+        Parameters
+        ----------
+        file_counter : int  file number (the NNNN in <name>_NNNN.bin)
+
+        Returns
+        -------
+        ch1_data : np.ndarray or None   channel 1 samples (None if channel 1 was off)
+        ch2_data : np.ndarray or None   channel 2 samples (None if channel 2 was off)
         '''
 
         filename = self.get_numbered_bin(file_counter)
@@ -227,33 +310,55 @@ class DataAnalysis():
         else:
             ch1_data = None
             ch2_data = data
-            
+
         return ch1_data, ch2_data
 
     def read_hdf5(self):
         '''
-        Read all channel data from hdf5 file, return a np array
+        Read both channels from the HDF5 file, creating it first if it doesn't exist.
+
+        Returns
+        -------
+        ch1_data, ch2_data : np.ndarray   all samples of channel 1 and channel 2
         '''
         try:
             f = h5py.File(self.hdf5_filename, 'r')
         except FileNotFoundError:
-            self.create_hd5f()
+            self.create_hdf5()
             f = h5py.File(self.hdf5_filename, 'r')
-        
+
         ch1_data = f['raw_data']['rp1']['ch1'][:]
         ch2_data = f['raw_data']['rp1']['ch2'][:]
 
         f.close()
 
         return ch1_data, ch2_data
-    
+
     ###############################
     # Range Doppler Maps
     ###############################
 
     def data_to_rd(self, data, dwell=None):
         '''
-        convert np array to range doppler map
+        Turn a 1-D array of raw samples into range and range-Doppler matrices.
+
+        The data is cut into chirps (rows = slow time), range-gated in fast
+        time, mean-removed, Blackman-windowed and zero-padded before the range
+        FFT. A Doppler FFT is then taken along slow time.
+
+        Parameters
+        ----------
+        data : np.ndarray   raw samples of one channel
+        dwell : float, optional
+            Seconds of data to use from the start. None (or more than is
+            available) uses all whole chirps.
+
+        Returns
+        -------
+        sb_mat : complex np.ndarray, shape (N_slow, N_range)
+            Range profile of every chirp (slow time x range), not gated.
+        doppBeat_mat : complex np.ndarray, shape (N_slow, N_range)
+            Range-Doppler map (Doppler x range), zero Doppler centred, not gated.
         '''
         if dwell is None or (dwell//self.sweep_time*self.total_chirp_samples) > len(data):
             N_slow = np.size(data)//self.total_chirp_samples
@@ -267,44 +372,86 @@ class DataAnalysis():
         w = np.blackman(self.N_data)
         sb_mat = np.fft.rfft((sf_mat_rg - np.mean(sf_mat_rg))*w, axis=1, n=self.N_data*self.zero_pad_factor) #TODO if apply window, do *np.blackman(self.N_data) inside fft function (i.e. window in time domain)
         doppBeat_mat = np.fft.fftshift(np.fft.fft(sb_mat, axis=0), axes=(0,))
-    
+
         return sb_mat, doppBeat_mat
 
 
     def bin_to_rd(self, file_counter, ch=0):
+        '''
+        data_to_rd on a single binary file.
+
+        Parameters
+        ----------
+        file_counter : int  file number (the NNNN in <name>_NNNN.bin)
+        ch : int            0 = channel 1, 1 = channel 2
+
+        Returns
+        -------
+        sb_mat, doppBeat_mat   see data_to_rd
+        '''
 
         if ch==0:
             data, _ = self.read_bin(file_counter)
         else:
             _, data = self.read_bin(file_counter)
-        
+
         # data = data.astype(np.float32)
 
         sb_mat, doppBeat_mat = self.data_to_rd(data)
-    
+
         return sb_mat, doppBeat_mat
 
     def hdf5_to_rd(self, ch=0, dwell=None):
+        '''
+        data_to_rd on the whole capture, read from the HDF5 file
+        (created automatically if missing). Loads all data into memory.
+
+        Parameters
+        ----------
+        ch : int                0 = channel 1, 1 = channel 2
+        dwell : float, optional seconds of data to use; None = all
+
+        Returns
+        -------
+        sb_mat, doppBeat_mat   see data_to_rd
+        '''
 
         if ch==0:
             data, _ = self.read_hdf5()
         else:
             _, data = self.read_hdf5()
-        
+
         # data = data.astype(np.float32)
 
         sb_mat, doppBeat_mat = self.data_to_rd(data, dwell=dwell)
-    
+
         return sb_mat, doppBeat_mat
-        
+
 
     def get_doppler_axis(self, N_slow):
         '''
-        Return the doppler frequency axis, given the number of slow-time samples
+        Return the Doppler frequency axis (Hz, zero centred) for N_slow chirps.
         '''
         return np.fft.fftshift(np.fft.fftfreq(N_slow, d=self.sweep_time))
-        
+
     def gate_matrix(self, rd, range_axis, doppler_axis):
+        '''
+        Crop a matrix and its axes to the view limits in qlp_config.json
+        (range min_view..max_view, doppler min_view..max_view).
+
+        Prints a warning (once) if max_view is beyond the available range.
+        Raises ValueError if the crop would be empty.
+
+        Parameters
+        ----------
+        rd : np.ndarray             matrix of shape (len(doppler_axis), len(range_axis))
+        range_axis : np.ndarray     range of each column (m)
+        doppler_axis : np.ndarray   Doppler of each row (Hz)
+
+        Returns
+        -------
+        rd_rg, range_axis_gated, doppler_axis_gated
+        '''
 
         if self.range_max_view > range_axis[-1] and not getattr(self, '_range_warned', False):
             print(f"Warning: range max_view ({self.range_max_view/1e3:.0f} km) exceeds "
@@ -313,7 +460,7 @@ class DataAnalysis():
 
         Nr_start = np.searchsorted(range_axis, self.range_min_view, side='left')
         Nr_end   = np.searchsorted(range_axis, self.range_max_view, side='left')
-        
+
         Nd_start = np.searchsorted(doppler_axis, self.doppler_min_view, side='left')
         Nd_end   = np.searchsorted(doppler_axis, self.doppler_max_view, side='left')
 
@@ -329,10 +476,21 @@ class DataAnalysis():
         return rd_rg, range_axis_gated, doppler_axis_gated
 
     def convert_to_magnitude(self, rd):
+        '''Return 20*log10(|rd|) in dB (a tiny epsilon avoids log of zero).'''
         epsilon = 1e-10
         return 20*np.log10(abs(rd) + epsilon)
 
     def normalise_dynamic_range(self, rd, dB = True):
+        '''
+        Shift and scale a map so its values run from 0 to plot_dynamic_range_dB.
+
+        Parameters
+        ----------
+        rd : np.ndarray
+        dB : bool
+            True  -> `rd` is already in dB (e.g. from convert_to_magnitude).
+            False -> `rd` is complex/linear; it is converted to dB first.
+        '''
         if dB:
             rd_offset = rd + (-1*np.min(rd))
         else:
@@ -343,17 +501,37 @@ class DataAnalysis():
 
     def rd_plot_processing(self, rd):
         '''
-        Perform range and doppler gating, as well as dB normalisation for plotting
+        Prepare a complex range-Doppler map for plotting: gate to the view
+        limits, convert to dB and normalise the dynamic range.
+
+        Returns
+        -------
+        rd_dB_norm, range_axis_gated, doppler_axis_gated
         '''
         rd_rg, range_axis_gated, doppler_axis_gated = self.gate_matrix(rd, self.range_axis, self.get_doppler_axis(np.shape(rd)[0]))
-       
+
         rd_dB = self.convert_to_magnitude(rd_rg)
         rd_dB_norm = self.normalise_dynamic_range(rd_dB)
         return rd_dB_norm, range_axis_gated, doppler_axis_gated
 
     def view_rd(self, rd, range_ax, dopp_ax, im=None, fig=None, ax=None):
         '''
-        Plot the range-doppler map with the provided matrix and axes. Returns the matplotlib objects.
+        Plot a (processed) range-Doppler map as an image.
+
+        On the first call leave im/fig/ax as None and a new figure is made.
+        For live updates, pass back the im, fig, ax returned last time and
+        only the image data and colour limits are updated.
+
+        Parameters
+        ----------
+        rd : np.ndarray         map to show (Doppler x range), e.g. from rd_plot_processing
+        range_ax : np.ndarray   range axis (m); labelled in km
+        dopp_ax : np.ndarray    Doppler axis (Hz)
+        im, fig, ax : optional  matplotlib objects from a previous call
+
+        Returns
+        -------
+        im, fig, ax   matplotlib image, figure and axes
         '''
 
         if fig is None and ax is None:
@@ -379,16 +557,28 @@ class DataAnalysis():
             # Subsequent calls: just update the data and color limits
             im.set_data(rd)
             im.set_clim(vmin=rd.min(), vmax=rd.max())
-        
+
         fig.canvas.draw()
         fig.canvas.flush_events()
-    
+
         return im, fig, ax
 
     def bin_to_rd_plot(self, file_counter, im=None, fig=None, ax=None, ch=0, doppler_processing=True):
         '''
-        Convert binary file to a range doppler matrix, perform gating and normalisation, and plot.
-        Returns matplotlib objects.
+        Process one binary file and plot it (bin_to_rd + rd_plot_processing + view_rd).
+
+        Parameters
+        ----------
+        file_counter : int          file number
+        im, fig, ax : optional      matplotlib objects to update (see view_rd)
+        ch : int                    0 = channel 1, 1 = channel 2
+        doppler_processing : bool   True plots the range-Doppler map;
+                                    False plots the per-chirp range profiles
+                                    (sb_mat) instead.
+
+        Returns
+        -------
+        im, fig, ax
         '''
 
         if doppler_processing:
@@ -399,23 +589,42 @@ class DataAnalysis():
         rd_dB_norm, range_axis_gated, doppler_axis_gated = self.rd_plot_processing(rd)
 
         im, fig, ax = self.view_rd(rd_dB_norm, range_axis_gated, doppler_axis_gated, im=im, fig=fig, ax=ax)
-    
+
         return im, fig, ax
 
     def hdf5_to_rd_plot(self, im=None, fig=None, ax=None, ch=0, doppler_processing=True):
+        '''
+        Process the whole capture from HDF5 and plot it
+        (hdf5_to_rd + rd_plot_processing + view_rd). Uses all the data;
+        there is no dwell argument. Arguments as for bin_to_rd_plot.
+
+        Returns
+        -------
+        im, fig, ax
+        '''
 
         if doppler_processing:
             _, rd = self.hdf5_to_rd(ch)
         else:
             rd, _ = self.hdf5_to_rd(ch)
-        
+
         rd_dB_norm, range_axis_gated, doppler_axis_gated = self.rd_plot_processing(rd)
 
         im, fig, ax = self.view_rd(rd_dB_norm, range_axis_gated, doppler_axis_gated, im=im, fig=fig, ax=ax)
-    
+
         return im, fig, ax
 
     def plot_range(self, file_counter, ch=0, slowTime=0):
+        '''
+        Plot the range profile (dB) of one chirp from one binary file,
+        range bins 1 to 49, on the current matplotlib axes.
+
+        Parameters
+        ----------
+        file_counter : int  file number
+        ch : int            0 = channel 1, 1 = channel 2
+        slowTime : int      index of the chirp within the file
+        '''
         mat, _ = self.bin_to_rd(file_counter, ch=ch)
         plt.plot(self.range_axis[1:50], 20*np.log10(abs(mat[slowTime, 1:50])))
 
@@ -443,12 +652,14 @@ class DataAnalysis():
         return samples_per_ch // self.total_chirp_samples
 
     def _range_gate_indices(self):
+        '''Indices [r0, r1) of range_axis within [range_min_view, range_max_view] (at least one bin).'''
         r0 = np.searchsorted(self.range_axis, self.range_min_view, side='left')
         r1 = np.searchsorted(self.range_axis, self.range_max_view, side='left')
         r1 = max(r1, r0 + 1)
         return int(r0), int(min(r1, len(self.range_axis)))
 
     def _doppler_gate_indices(self, doppler_axis):
+        '''Indices [d0, d1) of doppler_axis within [doppler_min_view, doppler_max_view].'''
         d0 = np.searchsorted(doppler_axis, self.doppler_min_view, side='left')
         d1 = np.searchsorted(doppler_axis, self.doppler_max_view, side='left')
         if d1 <= d0:
@@ -462,6 +673,12 @@ class DataAnalysis():
 
         Samples left over at the end of a file (a partial chirp) are carried
         into the next file, so chirp alignment matches the concatenated data.
+
+        Parameters
+        ----------
+        ch : int                0 = channel 1, 1 = channel 2
+        max_chirps : int, optional
+            Stop after this many chirps in total. None = read everything.
         '''
         L = self.total_chirp_samples
         leftover = np.empty(0, dtype=np.int16)
@@ -510,11 +727,19 @@ class DataAnalysis():
           * doing the Doppler FFT a few range bins at a time and keeping only
             the Doppler bins within [doppler_min_view, doppler_max_view].
 
+        Parameters
+        ----------
+        ch : int                0 = channel 1, 1 = channel 2
+        dwell : float, optional seconds of data to use; None = all
+        row_chunk : int         range bins per Doppler FFT batch (memory vs speed)
+        verbose : bool          print the matrix size before processing
+
         Returns
         -------
         rd            complex64 (N_doppler_gated, N_range_gated)   (already gated)
         range_axis    gated range axis (m)
         doppler_axis  gated Doppler axis (Hz)
+        f_beat_axis   gated beat-frequency axis (Hz), same bins as range_axis
         '''
         files = self._sorted_bin_files()
         N_max = self._estimate_total_chirps(files)
@@ -553,7 +778,12 @@ class DataAnalysis():
 
     def stream_to_rd_plot(self, ch=0, dwell=None, im=None, fig=None, ax=None):
         '''
-        stream_to_rd + dB normalisation + plot. Replacement for hdf5_to_rd_plot.
+        stream_to_rd + dB normalisation + plot: the memory-bounded alternative
+        to hdf5_to_rd_plot.
+
+        Returns
+        -------
+        im, fig, ax   see view_rd
         '''
         rd, range_ax, dopp_ax, _ = self.stream_to_rd(ch=ch, dwell=dwell)
         rd_dB_norm = self.normalise_dynamic_range(self.convert_to_magnitude(rd))
@@ -564,6 +794,7 @@ class DataAnalysis():
         Generator: yield one gated range-Doppler map per `dwell` seconds of data
         (coherent processing intervals), streaming through all the files.
         Memory use depends only on `dwell`, not on the total capture length.
+        A partial frame at the end of the capture is dropped.
 
         Yields (rd, range_axis_gated, doppler_axis_gated, t_start_seconds)
         '''
@@ -590,5 +821,3 @@ class DataAnalysis():
                     yield rd, range_ax, dopp_ax, frame * N * self.sweep_time
                     fill = 0
                     frame += 1
-   
-
