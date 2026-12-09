@@ -83,7 +83,7 @@ class StreamingManager():
 
         if hdf5:
             data = DataAnalysis(f"{cli.date}_{cli.time}")
-            data.create_hd5f()
+            data.create_hdf5()
             if aisData:
                 self.connect_ais()
                 datetime_str = ais.GMT2_to_UTC(f"{cli.date} {cli.time[:2] + ':' + cli.time[2:4] + ':' + cli.time[4:]}")
