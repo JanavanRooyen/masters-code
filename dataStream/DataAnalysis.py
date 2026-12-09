@@ -113,7 +113,10 @@ class DataAnalysis():
         pass
 
     def create_hd5f(self):
-        binary_files = [x for x in os.listdir(self.filepath_template[:-18]) if 'bin' in x]
+        # os.listdir returns files in arbitrary order: sort by file counter so the
+        # chunks are concatenated in the order they were captured
+        binary_files = sorted((x for x in os.listdir(self.filepath_template[:-18]) if 'bin' in x),
+                              key=lambda x: int(x[-8:-4]))
 
         ch1_data = np.zeros(int(self.total_packets_sent*self.samples_in_ADC_half_buffer))
         ch2_data = np.zeros(int(self.total_packets_sent*self.samples_in_ADC_half_buffer))
@@ -552,7 +555,7 @@ class DataAnalysis():
         '''
         stream_to_rd + dB normalisation + plot. Replacement for hdf5_to_rd_plot.
         '''
-        rd, range_ax, dopp_ax = self.stream_to_rd(ch=ch, dwell=dwell)
+        rd, range_ax, dopp_ax, _ = self.stream_to_rd(ch=ch, dwell=dwell)
         rd_dB_norm = self.normalise_dynamic_range(self.convert_to_magnitude(rd))
         return self.view_rd(rd_dB_norm, range_ax, dopp_ax, im=im, fig=fig, ax=ax)
 
