@@ -1,0 +1,12 @@
+# thesis.mplstyle
+lines.linewidth : 1.5
+grid.color      : 6B6B6E
+grid.alpha      : 0.3
+grid.linestyle  : --
+font.size       : 12
+axes.labelsize  : 15
+xtick.labelsize : 12
+ytick.labelsize : 12
+legend.fontsize : 12
+figure.figsize  : 7.16, 3.31
+legend.loc      : upper center
