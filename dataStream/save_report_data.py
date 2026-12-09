@@ -276,8 +276,8 @@ DATASETS = {
 # =============================================================================
 # DIRECTORIES  (change these to move where things are saved)
 # =============================================================================
-NPY_DIR = Path('dataStream/data/final_loopback_16/npy')   # .npy and .svg files
-CSV_DIR = Path('dataStream/data/final_loopback_16/csv')  # .csv files for LaTeX
+NPY_DIR = Path('/home/jana/masters/latex/thesis/figs/ch8/filter')   # .npy and .svg files
+CSV_DIR = Path('/home/jana/masters/latex/thesis/figs/ch8/filter')  # .csv files for LaTeX
 NPY_TO_CSV_SCRIPT = Path('npy_to_csv.py')        
 
 OUTPUT_TYPES = ('raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd')
@@ -321,15 +321,15 @@ def source_tag(source: str, dwell) -> str:
 # =============================================================================
 # RUN CONFIG  (used when running from VS Code / with no terminal arguments)
 # =============================================================================
-DATASET = 'fl16_control1_1'
+DATASET = 'minTx-midRx_control_1'
 OUTPUTS = ['range_dBFS']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
 RANGE_SOURCE = 'zeroDopp'     # 'chirp' (single chirp) or 'zeroDopp' (rd_mat zero-Doppler row)
 CHIRP_INDEX = 0             # which chirp (row of sb_mat) to use when RANGE_SOURCE = 'chirp'
-DWELL = 0.01                     # dwell passed to hdf5_to_rd; None = default
+DWELL = None                     # dwell passed to hdf5_to_rd; None = default
 DBC_REF_FREQ = 4700           # beat frequency [Hz] used as 0 dBc reference
 ADC_FULL_SCALE = 2**13        # full-scale ADC amplitude in counts (14-bit signed), used for dBFS
 RAW_SAMPLES = 3072            # number of raw samples to save
-ZEROPAD = 1                   # zero-pad factor, used in filenames only
+ZEROPAD = 2                   # zero-pad factor, used in filenames only
 FSTRET = 5000                 # first-return value, used in filenames only
 CH = 0
 FILENAMES = {}                # exact names override the templates, e.g. {'range_dB': 'my_range_line'}
