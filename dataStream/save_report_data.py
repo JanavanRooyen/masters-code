@@ -412,29 +412,39 @@ def compute_range_line(d: DataAnalysis, source: str = 'chirp', dwell=None, chirp
     N_integrated is the number of chirps coherently summed into the line:
     1 for a single chirp, the number of slow-time rows for the zero-Doppler row.
     """
-    # sb_mat, rd_mat = d.stream_to_rd(dwell=dwell, ch=ch)
-    rd_mat, range_ax, dopp_ax, f_beat_axis = d.stream_to_rd(dwell=dwell, ch=ch)
-    if len(dopp_ax) < 2:
-            raise ValueError("Doppler view holds fewer than 2 bins; widen it in qlp_config.json.")
-    # N_slow = np.shape(sb_mat)[0]
-    N_slow = np.shape(rd_mat)[0]
-    sb_mat = None
-    wait = True
-
     if source == 'chirp':
-        if not 0 <= chirp_index < N_slow:
-            raise IndexError(f"chirp_index {chirp_index} is out of range: this dwell has {N_slow} chirps (0..{N_slow - 1}).")
-        line = sb_mat[chirp_index][:]
+        # Range FFT of the single requested chirp only (same gating, window and
+        # zero-padding as stream_to_rd), so the full slow-time matrix isn't needed.
+        r0, r1 = d._range_gate_indices()
+        f_beat_axis = d.f_beat_axis[r0:r1]
+        N_chirps = d._estimate_total_chirps(d._sorted_bin_files())
+        if dwell is not None:
+            N_chirps = min(N_chirps, int(dwell // d.sweep_time))
+        if not 0 <= chirp_index < N_chirps:
+            raise IndexError(f"chirp_index {chirp_index} is out of range: this dwell has {N_chirps} chirps (0..{N_chirps - 1}).")
+        window = np.blackman(d.N_data).astype(np.float32)
+        line, seen = None, 0
+        for block in d.iter_chirp_blocks(ch, max_chirps=chirp_index + 1):
+            if chirp_index < seen + block.shape[0]:
+                i = chirp_index - seen
+                line = d._range_fft_block(block[i:i+1], window, r0, r1)[0]
+                break
+            seen += block.shape[0]
+        if line is None:
+            raise IndexError(f"chirp_index {chirp_index} is out of range: only {seen} chirps were read.")
         N_integrated = 1
     elif source == 'zeroDopp':
+        rd_mat, range_ax, dopp_ax, f_beat_axis = d.stream_to_rd(dwell=dwell, ch=ch)
+        if len(dopp_ax) < 2:
+            raise ValueError("Doppler view holds fewer than 2 bins; widen it in qlp_config.json.")
         r = int(np.argmin(np.abs(dopp_ax)))
         line = rd_mat[r][:]
         N_integrated = int(round(1.0 / ((dopp_ax[1] - dopp_ax[0]) * d.sweep_time)))
+        del rd_mat
     else:
         raise ValueError(f"source must be one of {RANGE_SOURCES}, got '{source}'")
 
     y_dB = 20 * np.log10(np.abs(line) + 1e-10)
-    del sb_mat, rd_mat
     return f_beat_axis, y_dB, N_integrated
 
 
