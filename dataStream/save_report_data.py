@@ -271,13 +271,37 @@ DATASETS = {
     'fl16_5dB2_3' : Dataset('2026-12-03_173655', 'final_loopback_16/5dB_2'),
     'fl16_5dB2_4' : Dataset('2026-12-03_173955', 'final_loopback_16/5dB_2'),
     'fl16_5dB2_5' : Dataset('2026-12-03_174256', 'final_loopback_16/5dB_2'),
+
+    'noFilt'        : Dataset('2026-12-04_154717', 'noFilter'),
+
+    'coolRP_control_1'  :   Dataset('2026-12-04_162356', 'coolRP/control1'),
+    'coolRP_control_2'  :   Dataset('2026-12-04_162659', 'coolRP/control1'),
+    'coolRP_control_3'  :   Dataset('2026-12-04_162959', 'coolRP/control1'),
+    'coolRP_control_4'  :   Dataset('2026-12-04_163300', 'coolRP/control1'),
+    'coolRP_control_5'  :   Dataset('2026-12-04_163600', 'coolRP/control1'),
+
+    'coolRP_control2_1'  :   Dataset('2026-12-04_170512', 'coolRP/control2'),
+    'coolRP_control2_2'  :   Dataset('2026-12-04_170815', 'coolRP/control2'),
+    'coolRP_control2_3'  :   Dataset('2026-12-04_171116', 'coolRP/control2'),
+    'coolRP_control2_4'  :   Dataset('2026-12-04_171416', 'coolRP/control2'),
+    'coolRP_control2_5'  :   Dataset('2026-12-04_171716', 'coolRP/control2'),
+
+    'coolRP_control3_1'  :   Dataset('2026-12-04_172243', 'coolRP/control3'),
+    'coolRP_control3_2'  :   Dataset('2026-12-04_172546', 'coolRP/control3'),
+    'coolRP_control3_3'  :   Dataset('2026-12-04_172846', 'coolRP/control3'),
+    'coolRP_control3_4'  :   Dataset('2026-12-04_173147', 'coolRP/control3'),
+    'coolRP_control3_5'  :   Dataset('2026-12-04_173447', 'coolRP/control3'),
+
 }
+
+
+
 
 # =============================================================================
 # DIRECTORIES  (change these to move where things are saved)
 # =============================================================================
-NPY_DIR = Path('dataStream/data/final_loopback_16/npy')   # .npy and .svg files
-CSV_DIR = Path('dataStream/data/final_loopback_16/csv')  # .csv files for LaTeX
+NPY_DIR = Path('dataStream/data/coolRP/npy')   # .npy and .svg files
+CSV_DIR = Path('dataStream/data/coolRP/csv')  # .csv files for LaTeX
 NPY_TO_CSV_SCRIPT = Path('npy_to_csv.py')        
 
 OUTPUT_TYPES = ('raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd')
@@ -321,11 +345,11 @@ def source_tag(source: str, dwell) -> str:
 # =============================================================================
 # RUN CONFIG  (used when running from VS Code / with no terminal arguments)
 # =============================================================================
-DATASET = 'fl16_control1_1'
+DATASET = 'noFilt'
 OUTPUTS = ['range_dBFS']        # any of: 'raw', 'range_dB', 'range_dBc', 'range_dBFS', 'rd'
 RANGE_SOURCE = 'zeroDopp'     # 'chirp' (single chirp) or 'zeroDopp' (rd_mat zero-Doppler row)
 CHIRP_INDEX = 0             # which chirp (row of sb_mat) to use when RANGE_SOURCE = 'chirp'
-DWELL = 0.01                     # dwell passed to hdf5_to_rd; None = default
+DWELL = 1                     # dwell passed to hdf5_to_rd; None = default
 DBC_REF_FREQ = 4700           # beat frequency [Hz] used as 0 dBc reference
 ADC_FULL_SCALE = 2**13        # full-scale ADC amplitude in counts (14-bit signed), used for dBFS
 RAW_SAMPLES = 3072            # number of raw samples to save
