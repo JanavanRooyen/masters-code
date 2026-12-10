@@ -253,51 +253,6 @@ class Server():
         # Specify trigger source
         rp.rp_AcqSetTriggerSrc(trig_src)
 
-    # def define_chirp(self):
-    #     '''
-    #     Define the transmit chirp.
-    #     Chirp is stored in self.output_signal.
-
-    #     Parameters: None
-    #     Returns:
-    #     chirp (Numpy)  chirp array
-    #     '''
-
-    #     fstart = self.config.centre_frequency-self.config.bandwidth/2
-    #     chirp_rate = self.config.bandwidth/self.config.sweep_time
-    #     t = np.linspace(0, self.config.sweep_time, int(self.config.samples_in_DAC_buffer), endpoint=False, dtype=np.float32)
-    #     phase = 2*np.pi*(fstart*t + 0.5*chirp_rate*t**2)
-    #     self.output_signal = self.config.output_amplitude*np.sin(phase)
-    #     return self.output_signal
-
-
-    # OLD! Was found to limit sweep time because writing all at once created a memory failure
-    # def define_chirp(self):
-    #     '''
-    #     Define the transmit chirp.
-    #     Phase is computed in float64 from the integer sample index and wrapped
-    #     to [0, 1) cycles before sin(); cast to float32 only for the DAC write.
-    #     StreamConfig guarantees sweep_time = N*dec_DAC/125e6 and fc*T = integer.
-    #     '''
-    #     fs_dac = 125e6 / self.config.dec_DAC
-    #     N = int(self.config.samples_in_DAC_buffer)
-    #     T = N / fs_dac
-    #     fstart = self.config.centre_frequency - self.config.bandwidth/2
-    #     k = self.config.bandwidth / T                       # chirp rate (Hz/s)
-
-    #     n = np.arange(N, dtype=np.float64)
-    #     cycles = (fstart/fs_dac)*n + (k/(2*fs_dac**2))*n**2  # phase in cycles
-    #     cycles -= np.floor(cycles)                           # wrap before scaling
-
-    #     # sanity check: phase at n = N must close to an integer number of cycles
-    #     end = (fstart/fs_dac)*N + (k/(2*fs_dac**2))*N**2
-    #     if abs(end - round(end)) > 1e-6:
-    #         print(f">>> Warning: chirp not phase-continuous ({end % 1:.3e} cycles)")
-
-    #     self.output_signal = (self.config.output_amplitude
-    #                         * np.sin(2*np.pi*cycles)).astype(np.float32)
-    #     return self.output_signal
-
     def chirp_coefficients(self):
         '''
         Return (N, a, b) for the chirp phase in cycles: phase(n) = a*n + b*n^2.
@@ -353,37 +308,6 @@ class Server():
             for ch in channels:
                 rp.rp_GenAxiWriteWaveform(ch, self.output_signal)
 
-    # OLD: defined waveform in chunks but still wrote to buffer in one go
-    # def define_chirp(self, chunk=1 << 20):
-    #     '''
-    #     Define the transmit chirp, generated in chunks to limit peak memory.
-    #     Phase is computed in float64 from the integer sample index and wrapped
-    #     to [0, 1) cycles before sin(); output stored as float32 for the DAC write.
-    #     '''
-    #     fs_dac = 125e6 / self.config.dec_DAC
-    #     N = int(self.config.samples_in_DAC_buffer)
-    #     T = N / fs_dac
-    #     fstart = self.config.centre_frequency - self.config.bandwidth/2
-    #     k = self.config.bandwidth / T                       # chirp rate (Hz/s)
-    #     a = fstart / fs_dac                                 # cycles per sample
-    #     b = k / (2 * fs_dac**2)                             # cycles per sample^2
-
-    #     out = np.empty(N, dtype=np.float32)
-    #     for s in range(0, N, chunk):
-    #         n = np.arange(s, min(s + chunk, N), dtype=np.float64)
-    #         c = a*n + b*n*n
-    #         c -= np.floor(c)
-    #         out[s:s + n.size] = np.sin(2*np.pi*c)
-    #     out *= self.config.output_amplitude
-
-    #     # sanity check: phase at n = N must close to an integer number of cycles
-    #     end = a*N + b*N**2
-    #     if abs(end - round(end)) > 1e-6:
-    #         print(f">>> Warning: chirp not phase-continuous ({end % 1:.3e} cycles)")
-
-    #     self.output_signal = out
-    #     return self.output_signal
-    
     def define_tone(self):
         '''
         Define the transmit, single-frequency signal.
@@ -401,29 +325,6 @@ class Server():
         self.output_signal = self.config.output_amplitude*np.sin(w*t)
         return self.output_signal
 
-    # old: prior to writing to buffer in chunks
-    # def config_DAC_output(self):
-    #     '''
-    #     Configure the DAC output
-    #     '''
-    #     # Define chirp
-    #     if self.output_signal is None:
-    #         if self.config.output_type == "chirp":
-    #             self.define_chirp()
-    #         elif self.config.output_type == "tone":
-    #             self.define_tone()
-
-
-    #     # Configure DAC output for OUT1
-    #     if self.config.DAC_channel_status[0]:
-    #         rp.rp_GenSetAmplitudeAndOffsetOrigin(rp.RP_CH_1)
-    #         rp.rp_GenAxiWriteWaveform(rp.RP_CH_1, self.output_signal)
-
-    #     # Configure DAC output for OUT2
-    #     if self.config.DAC_channel_status[1]:
-    #         rp.rp_GenSetAmplitudeAndOffsetOrigin(rp.RP_CH_2)
-    #         rp.rp_GenAxiWriteWaveform(rp.RP_CH_2, self.output_signal)
-        
 
     def stop_DMA(self):
         '''
@@ -542,89 +443,6 @@ class Server():
             part2 = np.frombuffer(raw2[1][0], dtype=np.int16)
             return np.concatenate((part1, part2))
         
-
-    # TODO CLEAN THIS UP! (ideally deal with 1 or 2 channels more elegantly)
-    # Old stream_DMA()
-    # def stream_DMA(self):
-        '''
-        Start DMA, and continously stream ADC data to client until the specified number of packets has been sent.
-
-        Parameters:
-        self.config.packets_to_send (int)   limit on packets to send while streaming
-        trig_src (rp obj)       rp object trigger source. Values: RP_TRIG_SRC_DISABLED, RP_TRIG_SRC_NOW, RP_TRIG_SRC_CHA_PE, RP_TRIG_SRC_CHA_NE, RP_TRIG_SRC_CHB_PE, RP_TRIG_SRC_CHB_NE, RP_TRIG_SRC_EXT_PE, RP_TRIG_SRC_EXT_NE, RP_TRIG_SRC_AWG_PE, RP_TRIG_SRC_AWG_NE
-        '''
-
-        if self.sock is None:
-            print("Error: no socket connection.")
-            return
-
-        packets_sent = 0
-
-        if sum(self.config.ADC_channel_status) == 2:
-            interleaved_data = np.zeros(self.config.samples_in_ADC_buffer, dtype=np.int16)
-
-            # same for both channels
-            start_pos = rp.rp_AcqAxiGetWritePointerAtTrig(rp.RP_CH_1)[1]
-            half_boundary = (start_pos + self.config.samples_in_ADC_half_buffer) % self.config.samples_in_ADC_buffer
-            pStart = [start_pos, half_boundary]
-
-            current_half = 0
-            prev_half = 0
-
-            while packets_sent < self.config.packets_to_send:
-                current_pos = rp.rp_AcqAxiGetWritePointer(rp.RP_CH_1)[1]
-
-                offset = (current_pos-start_pos) % self.config.samples_in_ADC_buffer
-
-                current_half = offset > self.config.samples_in_ADC_half_buffer
-
-                if prev_half != current_half:
-
-                    self.data_CH1 = self.read_half_buffer(rp.RP_CH_1, pStart[prev_half])
-                    self.data_CH2 = self.read_half_buffer(rp.RP_CH_2, pStart[prev_half])
-                        
-                    interleaved_data[0::2] = self.data_CH1
-                    interleaved_data[1::2] = self.data_CH2
-                    # send data from both channels
-                    self.conn.sendall(interleaved_data)
-                
-                    
-                    packets_sent += 1
-
-                    prev_half = current_half
-
-        else:
-            channels = [rp.RP_CH_1, rp.RP_CH_2]
-            channel = channels[self.config.ADC_channel_status.index(1)]
-
-            # same for both channels
-            start_pos = rp.rp_AcqAxiGetWritePointerAtTrig(channel)[1]
-            half_boundary = (start_pos + self.config.samples_in_ADC_half_buffer) % self.config.samples_in_ADC_buffer
-            pStart = [start_pos, half_boundary]
-
-            current_half = 0
-            prev_half = 0
-
-            while packets_sent < self.config.packets_to_send:
-                current_pos = rp.rp_AcqAxiGetWritePointer(channel)[1]
-
-                offset = (current_pos-start_pos) % self.config.samples_in_ADC_buffer
-
-                current_half = offset > self.config.samples_in_ADC_half_buffer
-
-                if prev_half != current_half:
-
-                    self.data_CH1 = self.read_half_buffer(channel, pStart[prev_half])
-                        
-                    # send data from both channels
-                    self.conn.sendall(self.data_CH1)
-
-                    packets_sent += 1
-
-                    prev_half = current_half
-
-        print("Streaming completed")
-
     # new stream_DMA
     def stream_DMA(self):
         '''
