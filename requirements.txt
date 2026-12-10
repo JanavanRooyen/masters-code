@@ -3,9 +3,9 @@
 #
 # Not listed here:
 #   rp, rp_overlay  - come pre-installed on the Red Pitaya board (used by dataStream/Server.py)
-h5py==3.14.0
+h5py==3.15.1
 matplotlib==3.11.2
-numpy==2.3.2
+numpy==2.3.3
 pandas==3.1.2
 psycopg2-binary==2.9.13
 pytz==2026.6
