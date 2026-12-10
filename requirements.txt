@@ -10,3 +10,4 @@ pandas==3.1.2
 psycopg2-binary==2.9.13
 pytz==2026.6
 scipy==1.18.1
+PyQt6==6.12.1
